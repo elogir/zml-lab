@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../core/database/database.dart';
+import '../core/execution/benchmark_audio.dart';
 import '../models/benchmark.dart';
 import '../models/enums.dart';
 import '../models/machine.dart';
@@ -28,6 +29,7 @@ String encodeBenchmarkRequests(List<BenchmarkRequest> requests) => jsonEncode([
       'text': r.text,
       if (r.reasoning.isNotEmpty) 'reasoning': r.reasoning,
       'tokens': r.tokens,
+      'reportedOutputTokens': ?r.reportedOutputTokens,
       'tokensPerSecond': r.tokensPerSecond,
       'ttftMs': r.ttftMs,
       'latencyMs': r.latencyMs,
@@ -60,6 +62,7 @@ List<BenchmarkRequest> decodeBenchmarkRequests(String json) {
       text: m['text'] as String? ?? '',
       reasoning: m['reasoning'] as String? ?? '',
       tokens: (m['tokens'] as num?)?.toInt() ?? 0,
+      reportedOutputTokens: (m['reportedOutputTokens'] as num?)?.toInt(),
       tokensPerSecond: (m['tokensPerSecond'] as num?)?.toDouble() ?? 0,
       ttftMs: (m['ttftMs'] as num?)?.toInt(),
       latencyMs: (m['latencyMs'] as num?)?.toInt(),
@@ -96,6 +99,11 @@ extension SavedBenchmarkRowMapper on SavedBenchmarkRow {
     endpoint: endpoint,
     machineName: machineName,
     prompt: prompt,
+    audioName: audioName,
+    mode: BenchmarkMode.values.firstWhere(
+      (mode) => mode.name == requestMode,
+      orElse: () => BenchmarkMode.text,
+    ),
     model: model,
     modelAlias: modelAlias,
     hardware: hardware,

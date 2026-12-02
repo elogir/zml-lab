@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/util/format.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../models/benchmark.dart';
 import '../../../models/perf_report.dart';
 import '../../perf/presentation/perf_charts.dart';
 import '../domain/saved_entry.dart';
@@ -127,6 +128,7 @@ List<_Fact> _facts(SavedKind kind) => switch (kind) {
     _Fact('Endpoint', (e) => (e as ChatEntry).benchmark.endpoint),
     _Fact('Model', (e) => e.model.isEmpty ? '—' : e.model),
     _Fact('Batch', (e) => '${e.concurrency}'),
+    _Fact('Audio file', (e) => (e as ChatEntry).benchmark.audioName ?? '—'),
     _Fact(
       'Max tokens',
       (e) => '${(e as ChatEntry).benchmark.maxTokens ?? 'unlimited'}',
@@ -203,14 +205,18 @@ List<_Measure> _measures(SavedKind kind) {
       return [
         _Measure(
           'Aggregate',
-          (e) => e.throughput,
+          (e) => b(e).benchmark.mode.streamsText ? e.throughput : null,
           unit: 'tok/s',
           better: _Better.higher,
           digits: 1,
         ),
         _Measure(
-          'Per request',
-          (e) => b(e).benchmark.averageTokensPerSecond,
+          'Decode per request',
+          (e) {
+            final run = b(e).benchmark;
+            final tps = run.averageTokensPerSecond;
+            return run.mode.streamsText || tps > 0 ? tps : null;
+          },
           unit: 'tok/s',
           better: _Better.higher,
           digits: 1,
@@ -220,6 +226,28 @@ List<_Measure> _measures(SavedKind kind) {
           (e) => e.ttftMs,
           unit: 'ms',
           better: _Better.lower,
+        ),
+        _Measure(
+          'Latency median',
+          (e) => b(e).benchmark.mode.usesAudio
+              ? medianSuccessfulLatencyMs(b(e).benchmark.requests)?.toDouble()
+              : null,
+          unit: 'ms',
+          better: _Better.lower,
+        ),
+        _Measure(
+          'Request throughput',
+          (e) {
+            final run = b(e).benchmark;
+            if (!run.mode.usesAudio) return null;
+            return completedRequestsPerSecond(
+              successfulRequests(run.requests),
+              Duration(milliseconds: run.elapsedMs),
+            );
+          },
+          unit: 'req/s',
+          better: _Better.higher,
+          digits: 2,
         ),
         _Measure(
           'Elapsed',

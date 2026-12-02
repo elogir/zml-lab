@@ -37,7 +37,7 @@ class _PromptEditor extends ConsumerStatefulWidget {
 
 class _PromptEditorState extends ConsumerState<_PromptEditor> {
   late final TextEditingController _prompt = TextEditingController(
-    text: ref.read(benchmarkControllerProvider(widget.jobId)).prompt,
+    text: ref.read(benchmarkControllerProvider(widget.jobId)).inputPrompt,
   );
 
   @override

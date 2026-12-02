@@ -1,6 +1,9 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zml_lab/core/database/database.dart';
+import 'package:zml_lab/core/execution/benchmark_audio.dart';
+import 'package:zml_lab/features/benchmark/domain/result_template.dart';
+import 'package:zml_lab/models/benchmark.dart';
 import 'package:zml_lab/models/saved_benchmark.dart';
 import 'package:zml_lab/repositories/saved_benchmark_repository.dart';
 
@@ -44,6 +47,33 @@ void main() {
     expect(saved.notes, 'flash-attn on');
     expect(saved.maxTokens, 256);
     expect(saved.temperature, 0.7);
+    expect(saved.mode, BenchmarkMode.text);
+    expect(saved.audioName, isNull);
+
+    await repo.save(
+      saved.copyWith(
+        id: 'b-2',
+        mode: BenchmarkMode.audioChat,
+        audioName: 'meeting.wav',
+        requests: const [
+          BenchmarkRequest(
+            index: 1,
+            status: BenchmarkRequestStatus.done,
+            reportedOutputTokens: 72,
+          ),
+        ],
+      ),
+    );
+    final audio = (await repo.watchBenchmarks().first).singleWhere(
+      (b) => b.id == 'b-2',
+    );
+    expect(audio.mode, BenchmarkMode.audioChat);
+    expect(audio.audioName, 'meeting.wav');
+    expect(audio.requests.single.reportedOutputTokens, 72);
+    expect(
+      resultValues(BenchmarkResult.fromSaved(audio))['output_tps'],
+      '36.0',
+    );
   }
 
   test('saved runs round-trip their request settings (fresh database)', () {

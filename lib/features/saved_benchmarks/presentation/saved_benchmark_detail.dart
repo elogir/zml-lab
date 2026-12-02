@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/execution/benchmark_audio.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/util/format.dart';
 import '../../../core/widgets/widgets.dart';
@@ -156,33 +157,42 @@ class _DetailViewState extends ConsumerState<_DetailView> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                AppPanel(
-                  color: c.surfaceMuted,
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: AppSelectionArea(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '>',
-                          style: context.text.monoSmall.copyWith(
-                            color: c.statusRunning,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: Text(
-                            b.prompt,
-                            style: context.text.mono.copyWith(
-                              color: c.textSecondary,
-                              height: 1.5,
+                if (b.audioName case final name?) ...[
+                  Text(
+                    '${b.mode.label} · $name',
+                    style: context.text.monoSmall,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
+                if (b.prompt.isNotEmpty)
+                  AppPanel(
+                    color: c.surfaceMuted,
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: AppSelectionArea(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '>',
+                            style: context.text.monoSmall.copyWith(
+                              color: c.statusRunning,
                             ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Text(
+                              b.prompt,
+                              style: context.text.mono.copyWith(
+                                color: c.textSecondary,
+                                height: 1.5,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
                 const SizedBox(height: AppSpacing.lg),
                 Row(
                   children: [
@@ -237,7 +247,7 @@ class _DetailViewState extends ConsumerState<_DetailView> {
                           separatorBuilder: (_, _) =>
                               const SizedBox(height: AppSpacing.md),
                           itemBuilder: (context, i) =>
-                              _Response(request: b.requests[i]),
+                              _Response(request: b.requests[i], mode: b.mode),
                         ),
                 ),
               ],
@@ -274,27 +284,54 @@ class _Stats extends StatelessWidget {
             // window (the popup shrinks with it).
             child: StatGrid(
               children: [
-                _Stat(
-                  label: 'AGGREGATE',
-                  value: b.aggregateTokensPerSecond.toStringAsFixed(1),
-                  unit: 'tok/s',
-                ),
-                _Stat(
-                  label: 'AVG / REQ',
-                  value: b.averageTokensPerSecond.toStringAsFixed(1),
-                  unit: 'tok/s',
-                ),
+                if (b.mode.streamsText) ...[
+                  _Stat(
+                    label: 'AGGREGATE',
+                    value: b.aggregateTokensPerSecond.toStringAsFixed(1),
+                    unit: 'tok/s',
+                  ),
+                  _Stat(
+                    label: 'AVG / REQ',
+                    value: b.averageTokensPerSecond.toStringAsFixed(1),
+                    unit: 'tok/s',
+                  ),
+                ] else
+                  _Stat(
+                    label: 'DECODE / REQ',
+                    value: b.averageTokensPerSecond > 0
+                        ? b.averageTokensPerSecond.toStringAsFixed(1)
+                        : '—',
+                    unit: 'tok/s',
+                  ),
                 _Stat(label: 'BATCH', value: '${b.batchSize}', unit: ''),
                 _Stat(
                   label: 'COMPLETED',
                   value: '${b.completed}',
                   unit: '/${b.batchSize}',
                 ),
-                _Stat(
-                  label: 'MEDIAN TTFT',
-                  value: '${b.medianTtftMs}',
-                  unit: 'ms',
-                ),
+                if (b.mode.streamsText)
+                  _Stat(
+                    label: 'MEDIAN TTFT',
+                    value: '${b.medianTtftMs}',
+                    unit: 'ms',
+                  ),
+                if (b.mode.usesAudio) ...[
+                  _Stat(
+                    label: 'MEDIAN LATENCY',
+                    value:
+                        medianSuccessfulLatencyMs(b.requests)?.toString() ??
+                        '—',
+                    unit: 'ms',
+                  ),
+                  _Stat(
+                    label: 'THROUGHPUT',
+                    value: completedRequestsPerSecond(
+                      successfulRequests(b.requests),
+                      Duration(milliseconds: b.elapsedMs),
+                    ).toStringAsFixed(2),
+                    unit: 'req/s',
+                  ),
+                ],
                 _Stat(
                   label: 'ELAPSED',
                   value: (b.elapsedMs / 1000).toStringAsFixed(1),
@@ -349,21 +386,22 @@ class _Stat extends StatelessWidget {
 }
 
 class _Response extends StatelessWidget {
-  const _Response({required this.request});
+  const _Response({required this.request, required this.mode});
 
   final BenchmarkRequest request;
+  final BenchmarkMode mode;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final r = request;
     return AppCard(
-      onTap: () => _showResponsePopup(context, r),
+      onTap: () => _showResponsePopup(context, r, mode),
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _ResponseHeader(request: r),
+          _ResponseHeader(request: r, showDecodeMetrics: mode.streamsText),
           const SizedBox(height: AppSpacing.sm),
           if (r.status == BenchmarkRequestStatus.failed && r.error != null)
             Text(
@@ -395,8 +433,9 @@ class _Response extends StatelessWidget {
                       if (r.reasoning.isNotEmpty)
                         ReasoningView(r.reasoning, dense: true),
                       if (r.text.isNotEmpty)
-                        AppMarkdown(
+                        BenchmarkResponseText(
                           r.text,
+                          mode: mode,
                           style: context.text.small.copyWith(
                             color: c.textSecondary,
                             height: 1.5,
@@ -408,7 +447,7 @@ class _Response extends StatelessWidget {
               ),
             ),
           const SizedBox(height: AppSpacing.sm),
-          _ResponseMetrics(request: r),
+          _ResponseMetrics(request: r, showDecodeMetrics: mode.streamsText),
         ],
       ),
     );
@@ -417,9 +456,13 @@ class _Response extends StatelessWidget {
 
 /// Status dot + index on the left, tok/s reading on the right.
 class _ResponseHeader extends StatelessWidget {
-  const _ResponseHeader({required this.request});
+  const _ResponseHeader({
+    required this.request,
+    required this.showDecodeMetrics,
+  });
 
   final BenchmarkRequest request;
+  final bool showDecodeMetrics;
 
   @override
   Widget build(BuildContext context) {
@@ -445,25 +488,31 @@ class _ResponseHeader extends StatelessWidget {
             style: context.text.small.copyWith(color: c.statusStarting),
           ),
         ],
-        const Spacer(),
-        Text(
-          r.tokensPerSecond.toStringAsFixed(1),
-          style: context.text.mono.copyWith(
-            fontWeight: FontWeight.w600,
-            color: c.statusRunning,
+        if (showDecodeMetrics || r.tokensPerSecond > 0) ...[
+          const Spacer(),
+          Text(
+            r.tokensPerSecond.toStringAsFixed(1),
+            style: context.text.mono.copyWith(
+              fontWeight: FontWeight.w600,
+              color: c.statusRunning,
+            ),
           ),
-        ),
-        const SizedBox(width: 3),
-        Text('t/s', style: context.text.monoSmall),
+          const SizedBox(width: 3),
+          Text('t/s', style: context.text.monoSmall),
+        ],
       ],
     );
   }
 }
 
 class _ResponseMetrics extends StatelessWidget {
-  const _ResponseMetrics({required this.request});
+  const _ResponseMetrics({
+    required this.request,
+    required this.showDecodeMetrics,
+  });
 
   final BenchmarkRequest request;
+  final bool showDecodeMetrics;
 
   String _ms(int? v) => v == null ? '—' : '${v}ms';
 
@@ -472,10 +521,12 @@ class _ResponseMetrics extends StatelessWidget {
     final r = request;
     return Row(
       children: [
-        _metric(context, 'ttft', _ms(r.ttftMs)),
-        const SizedBox(width: AppSpacing.lg),
-        _metric(context, 'tok', '${r.tokens}'),
-        const SizedBox(width: AppSpacing.lg),
+        if (showDecodeMetrics) ...[
+          _metric(context, 'ttft', _ms(r.ttftMs)),
+          const SizedBox(width: AppSpacing.lg),
+          _metric(context, 'tok', '${r.tokens}'),
+          const SizedBox(width: AppSpacing.lg),
+        ],
         _metric(context, 'lat', _ms(r.latencyMs)),
       ],
     );
@@ -494,7 +545,11 @@ class _ResponseMetrics extends StatelessWidget {
 }
 
 /// The full response, stacked in its own popup over the detail view.
-void _showResponsePopup(BuildContext context, BenchmarkRequest request) {
+void _showResponsePopup(
+  BuildContext context,
+  BenchmarkRequest request,
+  BenchmarkMode mode,
+) {
   Navigator.of(context, rootNavigator: true).push(
     PageRouteBuilder<void>(
       opaque: false,
@@ -502,7 +557,8 @@ void _showResponsePopup(BuildContext context, BenchmarkRequest request) {
       barrierColor: const Color(0x99000000),
       barrierLabel: 'Close',
       transitionDuration: AppDurations.normal,
-      pageBuilder: (context, _, _) => _ResponsePopup(request: request),
+      pageBuilder: (context, _, _) =>
+          _ResponsePopup(request: request, mode: mode),
       transitionsBuilder: (context, anim, _, child) {
         final curved = CurvedAnimation(
           parent: anim,
@@ -521,9 +577,10 @@ void _showResponsePopup(BuildContext context, BenchmarkRequest request) {
 }
 
 class _ResponsePopup extends StatelessWidget {
-  const _ResponsePopup({required this.request});
+  const _ResponsePopup({required this.request, required this.mode});
 
   final BenchmarkRequest request;
+  final BenchmarkMode mode;
 
   @override
   Widget build(BuildContext context) {
@@ -546,7 +603,12 @@ class _ResponsePopup extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Expanded(child: _ResponseHeader(request: r)),
+                    Expanded(
+                      child: _ResponseHeader(
+                        request: r,
+                        showDecodeMetrics: mode.streamsText,
+                      ),
+                    ),
                     const SizedBox(width: AppSpacing.md),
                     CopyButton(text: r.text),
                     const SizedBox(width: AppSpacing.sm),
@@ -568,10 +630,11 @@ class _ResponsePopup extends StatelessWidget {
                           children: [
                             if (r.reasoning.isNotEmpty)
                               ReasoningView(r.reasoning),
-                            AppMarkdown(
+                            BenchmarkResponseText(
                               r.text.isEmpty && r.reasoning.isEmpty
                                   ? '—'
                                   : r.text,
+                              mode: mode,
                               style: context.text.small.copyWith(
                                 color: c.textSecondary,
                                 height: 1.55,
@@ -584,7 +647,10 @@ class _ResponsePopup extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                _ResponseMetrics(request: r),
+                _ResponseMetrics(
+                  request: r,
+                  showDecodeMetrics: mode.streamsText,
+                ),
               ],
             ),
           ),

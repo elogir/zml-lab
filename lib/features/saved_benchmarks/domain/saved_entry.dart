@@ -118,7 +118,8 @@ class ChatEntry extends SavedEntry {
   @override
   double get throughput => benchmark.aggregateTokensPerSecond;
   @override
-  double? get ttftMs => benchmark.medianTtftMs.toDouble();
+  double? get ttftMs =>
+      benchmark.mode.streamsText ? benchmark.medianTtftMs.toDouble() : null;
   @override
   double get seconds => benchmark.elapsedMs / 1000;
 
@@ -126,6 +127,7 @@ class ChatEntry extends SavedEntry {
   Iterable<String?> get searchFields => [
     benchmark.endpoint,
     benchmark.model,
+    benchmark.audioName,
     ...benchmark.details.searchFields,
     benchmark.prompt,
   ];

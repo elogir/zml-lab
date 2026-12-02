@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../core/execution/benchmark_audio.dart';
 import 'benchmark.dart';
 import 'run_meta.dart';
 
@@ -22,6 +23,8 @@ abstract class SavedBenchmark with _$SavedBenchmark {
     /// this was tracked — callers fall back to the endpoint's host.
     String? machineName,
     required String prompt,
+    @Default(BenchmarkMode.text) BenchmarkMode mode,
+    String? audioName,
 
     /// The model name sent with the requests. Null for runs saved before this
     /// was tracked.

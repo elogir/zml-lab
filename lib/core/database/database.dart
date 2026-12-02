@@ -35,7 +35,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 18;
+  int get schemaVersion => 19;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -161,6 +161,15 @@ class AppDatabase extends _$AppDatabase {
           if (!have.contains(col.name)) {
             await m.addColumn(savedBenchmarks, col);
           }
+        }
+      }
+      if (from < 19) {
+        final have = await _columns('saved_benchmarks');
+        for (final col in [
+          savedBenchmarks.audioName,
+          savedBenchmarks.requestMode,
+        ]) {
+          if (!have.contains(col.name)) await m.addColumn(savedBenchmarks, col);
         }
       }
     },

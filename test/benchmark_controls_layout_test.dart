@@ -149,6 +149,25 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<AppTextField>(batchField).controller!.text, '1024');
       expect(find.text('512'), findsNothing); // the menu closed
+
+      if (width == 340 && height == 420) {
+        await tester.ensureVisible(find.text('Audio chat'));
+        await tester.tap(find.text('Audio chat'));
+        await tester.pumpAndSettle();
+        expect(find.text('Choose audio'), findsOneWidget);
+        expect(find.text('AVG / REQ'), findsOneWidget);
+        expect(find.text('Ignore EOS'), findsWidgets);
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.text('Transcriptions'));
+        await tester.pumpAndSettle();
+        expect(find.text('Choose audio'), findsOneWidget);
+        expect(find.text('OUTPUT RATE'), findsNothing);
+        expect(find.text('DECODE / REQ'), findsOneWidget);
+        expect(find.text('Max tokens'), findsNothing);
+        expect(find.text('Ignore EOS'), findsNothing);
+        expect(tester.takeException(), isNull);
+      }
     });
   }
 }

@@ -18,11 +18,12 @@ class _Progress {
   final int index;
   DateTime start; // re-set to when the worker actually sent the request
   DateTime? firstTokenAt;
+  int? serverDecodeUs;
   DateTime? endAt;
   final StringBuffer buffer = StringBuffer();
   final StringBuffer reasoning = StringBuffer(); // thinking output, if any
   int chunkTokens = 0; // fallback token count (content + reasoning deltas)
-  int usageTokens = 0; // exact count from the server's usage, when present
+  int? usageTokens; // exact count from the server's usage, when present
   String? finishReason; // the server's finish_reason, once the reply ends
   String? error; // why it failed, when it did
   BenchmarkRequestStatus status = BenchmarkRequestStatus.streaming;
@@ -40,7 +41,7 @@ class _Progress {
   /// re-published as this same object, so nothing downstream sees a change.
   BenchmarkRequest? published;
 
-  int get tokens => usageTokens > 0 ? usageTokens : chunkTokens;
+  int get tokens => usageTokens ?? chunkTokens;
 }
 
 /// Strips the `Exception: ` wrapper off an error message.
@@ -75,6 +76,7 @@ class BenchmarkController extends _$BenchmarkController {
   static const _watchAllUpTo = 64;
   Timer? _ticker;
   DateTime? _startAt;
+  bool _workerStarted = false;
   List<_Progress> _progs = [];
   bool _flushScheduled = false;
   Timer? _flushDelay;
@@ -130,7 +132,26 @@ class BenchmarkController extends _$BenchmarkController {
     }
   }
 
-  void setPrompt(String prompt) => state = state.copyWith(prompt: prompt);
+  void setPrompt(String prompt) => state = switch (state.mode) {
+    BenchmarkMode.text => state.copyWith(prompt: prompt),
+    BenchmarkMode.audioChat => state.copyWith(audioChatPrompt: prompt),
+    BenchmarkMode.transcriptions => state.copyWith(transcriptionPrompt: prompt),
+  };
+
+  void setMode(BenchmarkMode mode) {
+    if (mode == state.mode) return;
+    _startSeq++;
+    state = state.copyWith(mode: mode, startError: null);
+  }
+
+  void setAudioInput(BenchmarkAudioInput? input) {
+    _startSeq++;
+    state = state.copyWith(audioInput: input, startError: null);
+  }
+
+  void reportStartError(String message) {
+    state = state.copyWith(startError: message);
+  }
 
   /// Empty = the server's model, when it serves just one (see [start]).
   void setModel(String model) =>
@@ -162,7 +183,7 @@ class BenchmarkController extends _$BenchmarkController {
   /// Replies run to the token cap, past EOS.
   void setIgnoreEos(bool on) => state = state.copyWith(ignoreEos: on);
 
-  /// Fires the batch at [endpoint]'s `/chat/completions`.
+  /// Fires a concurrent batch using the configured request mode.
   ///
   /// An empty Model asks the endpoint's `/models` first: its only model is
   /// sent (and recorded as [BenchmarkRun.sentModel]); several and nothing
@@ -170,6 +191,12 @@ class BenchmarkController extends _$BenchmarkController {
   /// answer) sends `zml_model`.
   Future<void> start({required ChatEndpoint endpoint}) async {
     final seq = ++_startSeq;
+    final mode = state.mode;
+    final audio = mode.usesAudio ? state.audioInput : null;
+    if (mode.usesAudio && audio?.mimeType == null) {
+      reportStartError('Choose an audio file before sending the batch.');
+      return;
+    }
     var model = state.model;
     if (model.isEmpty) {
       final ids = await listModels(endpoint);
@@ -186,11 +213,22 @@ class BenchmarkController extends _$BenchmarkController {
     }
     _teardown();
     final n = state.batchSize;
-    final prompt = state.prompt.trim().isEmpty
-        ? defaultBenchmarkPrompt
-        : state.prompt;
+    final inputPrompt = state.inputPrompt;
+    final prompt = inputPrompt.trim().isNotEmpty
+        ? inputPrompt
+        : switch (mode) {
+            BenchmarkMode.text => defaultBenchmarkPrompt,
+            BenchmarkMode.audioChat => defaultAudioChatPrompt,
+            BenchmarkMode.transcriptions => '',
+          };
     final now = DateTime.now();
+    final options = (
+      maxTokens: mode.streamsText ? state.maxTokens : null,
+      temperature: state.temperature,
+      ignoreEos: mode.streamsText && state.ignoreEos,
+    );
     _startAt = now;
+    _workerStarted = false;
     _progs = List.generate(n, (i) => _Progress(index: i + 1, start: now));
     _settled = 0;
     _samples.clear();
@@ -199,6 +237,10 @@ class BenchmarkController extends _$BenchmarkController {
     state = state.copyWith(
       isRunning: true,
       sentModel: model,
+      sentMode: mode,
+      sentAudioName: audio?.name,
+      sentPrompt: prompt,
+      sentOptions: options,
       startError: null,
       elapsed: Duration.zero,
       frozenAggregate: 0,
@@ -221,10 +263,12 @@ class BenchmarkController extends _$BenchmarkController {
           endpoint,
           messages,
           count: n,
-          maxTokens: state.maxTokens,
-          temperature: state.temperature,
+          maxTokens: options.maxTokens,
+          temperature: options.temperature,
           model: model,
-          ignoreEos: state.ignoreEos,
+          ignoreEos: options.ignoreEos,
+          mode: mode,
+          audio: audio,
           // Token-by-token for a small batch; coarser merges for a big one,
           // whose flushes back off anyway (see [_flushInterval]).
           interval: Duration(milliseconds: n <= 128 ? 16 : 33),
@@ -247,6 +291,7 @@ class BenchmarkController extends _$BenchmarkController {
   }
 
   void cancel() {
+    _startSeq++;
     _batch?.cancel();
     _batch = null;
     _ticker?.cancel();
@@ -259,7 +304,12 @@ class BenchmarkController extends _$BenchmarkController {
     final now = DateTime.now();
     for (final p in _progs) {
       if (!p.status.isTerminal) {
-        p.status = BenchmarkRequestStatus.done;
+        if (state.sentMode.usesAudio) {
+          p.status = BenchmarkRequestStatus.failed;
+          p.error = 'Cancelled';
+        } else {
+          p.status = BenchmarkRequestStatus.done;
+        }
         p.endAt = now;
         p.dirty = true;
       }
@@ -306,6 +356,12 @@ class BenchmarkController extends _$BenchmarkController {
       if (p.status.isTerminal) continue; // cancelled meanwhile
       if (d.startUs != null) {
         p.start = DateTime.fromMicrosecondsSinceEpoch(d.startUs!);
+        if (state.sentMode.usesAudio && !_workerStarted) {
+          // Time audio batches from the first request, after preparing the
+          // file in the worker.
+          _startAt = p.start;
+          _workerStarted = true;
+        }
       }
       // The decode clock starts at the first *real* token (content or
       // thinking), not the empty role delta — the worker stamps that one.
@@ -315,9 +371,10 @@ class BenchmarkController extends _$BenchmarkController {
       if (d.reasoning.isNotEmpty) p.reasoning.write(d.reasoning);
       if (d.content.isNotEmpty) p.buffer.write(d.content);
       p.chunkTokens += d.chunks;
-      if (d.completionTokens != null && d.completionTokens! > 0) {
-        p.usageTokens = d.completionTokens!;
+      if (d.completionTokens != null) {
+        p.usageTokens = d.completionTokens;
       }
+      if (d.serverDecodeUs != null) p.serverDecodeUs = d.serverDecodeUs;
       if (d.finishReason != null) p.finishReason = d.finishReason;
       p.dirty = true;
       if (d.done) {
@@ -389,6 +446,11 @@ class BenchmarkController extends _$BenchmarkController {
   void _flush() {
     final start = _startAt;
     if (start == null) return;
+    if (state.sentMode.usesAudio &&
+        !_workerStarted &&
+        _progs.every((p) => !p.status.isTerminal)) {
+      return;
+    }
     final now = DateTime.now();
     _lastFlush = now;
 
@@ -410,16 +472,21 @@ class BenchmarkController extends _$BenchmarkController {
       }
       p.dirty = false;
       final endRef = p.endAt ?? now;
-      final decodeMs = p.firstTokenAt == null
-          ? 0
-          : endRef.difference(p.firstTokenAt!).inMilliseconds;
-      // Rate of the tokens *after* the first, over the first→last interval.
-      // Using (tokens-1) — and ignoring a sub-50ms warm-up while still
-      // streaming — avoids the huge early spike from dividing a single token
-      // by a near-zero elapsed time (which made avg tok/s start around 1000).
-      final settled = p.status.isTerminal;
-      final tps = (p.tokens > 1 && decodeMs > 0 && (settled || decodeMs >= 50))
-          ? (p.tokens - 1) / (decodeMs / 1000.0)
+      final firstTokenAt = p.firstTokenAt;
+      final decodeUs =
+          p.serverDecodeUs ??
+          (firstTokenAt == null
+              ? 0
+              : endRef.difference(firstTokenAt).inMicroseconds);
+      // Measure tokens after the first. Give live streams a 50 ms window
+      // before displaying their rate so the first few tokens don't spike it.
+      final tokens = p.tokens;
+      final tps =
+          tokens > 1 &&
+              decodeUs > 0 &&
+              (p.status.isTerminal ||
+                  decodeUs >= 50 * Duration.microsecondsPerMillisecond)
+          ? (tokens - 1) * Duration.microsecondsPerSecond / decodeUs
           : 0.0;
       requests.add(
         p.published = BenchmarkRequest(
@@ -427,7 +494,8 @@ class BenchmarkController extends _$BenchmarkController {
           status: p.status,
           text: p.text,
           reasoning: p.reasoningText,
-          tokens: p.tokens,
+          tokens: tokens,
+          reportedOutputTokens: p.usageTokens,
           tokensPerSecond: tps,
           ttftMs: p.firstTokenAt?.difference(p.start).inMilliseconds,
           latencyMs: p.status.isTerminal
@@ -443,7 +511,9 @@ class BenchmarkController extends _$BenchmarkController {
     // whole batch is at full concurrency, so the combined rate is the real
     // throughput at the launched batch size (see [BenchmarkRun]).
     var frozen = state.frozenAggregate;
-    if (!state.aggregateFrozen && requests.any((r) => r.status.isTerminal)) {
+    if (state.sentMode.streamsText &&
+        !state.aggregateFrozen &&
+        requests.any((r) => r.status.isTerminal)) {
       frozen = requests
           .where(
             (r) =>
@@ -454,6 +524,13 @@ class BenchmarkController extends _$BenchmarkController {
     }
 
     final anyActive = _progs.any((p) => !p.status.isTerminal);
+    final end = !anyActive && state.sentMode.usesAudio
+        ? _progs.fold(start, (last, p) {
+            final endAt = p.endAt;
+            return endAt != null && endAt.isAfter(last) ? endAt : last;
+          })
+        : now;
+    final elapsed = end.difference(start);
     final elapsedMs = now.difference(start).inMilliseconds;
 
     // Sample throughput for the chart, on a fixed cadence (flush is per-frame)
@@ -464,7 +541,7 @@ class BenchmarkController extends _$BenchmarkController {
         _samples.isEmpty ||
         (elapsedMs - _samples.last.elapsedMs) >= _sampleIntervalMs ||
         !anyActive;
-    if (dueForSample) {
+    if (state.sentMode.streamsText && dueForSample) {
       final streaming = requests
           .where((r) => r.status == BenchmarkRequestStatus.streaming)
           .toList();
@@ -490,7 +567,7 @@ class BenchmarkController extends _$BenchmarkController {
 
     state = state.copyWith(
       requests: requests,
-      elapsed: now.difference(start),
+      elapsed: elapsed,
       isRunning: anyActive,
       frozenAggregate: frozen,
       samples: _samplesSnapshot,

@@ -3,8 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:http/http.dart' as http;
+
+import 'benchmark_audio.dart';
 import 'chat_endpoint.dart';
 
+export 'benchmark_audio.dart';
 export 'chat_endpoint.dart';
 
 /// One streamed chunk from a chat completion: a text [content] delta, a
@@ -17,6 +21,7 @@ typedef ChatToken = ({
   String? content,
   String? reasoning,
   int? completionTokens,
+  int? serverDecodeUs,
   String? finishReason,
 });
 
@@ -39,21 +44,57 @@ Stream<ChatToken> streamChat(
   double? temperature,
   String model = '',
   bool ignoreEos = false,
+}) => _streamCompletion(
+  endpoint,
+  chatBody: _encodeChatBody(
+    endpoint,
+    messages,
+    maxTokens: maxTokens,
+    temperature: temperature,
+    model: model,
+    ignoreEos: ignoreEos,
+  ),
+);
+
+List<int> _encodeChatBody(
+  ChatEndpoint endpoint,
+  List<Map<String, Object>> messages, {
+  int? maxTokens,
+  double? temperature,
+  required String model,
+  required bool ignoreEos,
+  bool audioChat = false,
+}) => utf8.encode(
+  jsonEncode({
+    'model': model.isEmpty ? 'zml_model' : model,
+    'messages': messages,
+    'max_tokens': ?maxTokens,
+    'temperature': ?temperature,
+    if (ignoreEos) 'ignore_eos': true,
+    'stream': true,
+    'stream_options': {
+      'include_usage': true,
+      // Hosted chat APIs generally reject this vLLM/llmd extension.
+      if (endpoint.selfHosted) 'continuous_usage_stats': true,
+    },
+    if (audioChat) ...{
+      'chat_template_kwargs': {'enable_thinking': false},
+      'skip_special_tokens': false,
+    },
+  }),
+);
+
+Stream<ChatToken> _streamCompletion(
+  ChatEndpoint endpoint, {
+  List<int>? chatBody,
+  http.MultipartRequest? transcription,
 }) {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
   StreamSubscription<ChatToken>? sub;
   late final StreamController<ChatToken> controller;
   controller = StreamController(
     onListen: () => sub =
-        _chatEvents(
-          client,
-          endpoint,
-          messages,
-          maxTokens: maxTokens,
-          temperature: temperature,
-          model: model,
-          ignoreEos: ignoreEos,
-        ).listen(
+        _completionEvents(client, endpoint, chatBody, transcription).listen(
           controller.add,
           onError: controller.addError,
           onDone: controller.close,
@@ -71,41 +112,32 @@ Stream<ChatToken> streamChat(
   return controller.stream;
 }
 
-Stream<ChatToken> _chatEvents(
+Stream<ChatToken> _completionEvents(
   HttpClient client,
   ChatEndpoint endpoint,
-  List<Map<String, String>> messages, {
-  int? maxTokens,
-  double? temperature,
-  required String model,
-  required bool ignoreEos,
-}) async* {
+  List<int>? chatBody,
+  http.MultipartRequest? transcription,
+) async* {
   try {
-    final request = await client.postUrl(endpoint.chatCompletions);
-    request.headers.contentType = ContentType.json;
-    request.headers.set(HttpHeaders.acceptHeader, 'text/event-stream');
+    final request = await client.postUrl(
+      transcription?.url ?? endpoint.chatCompletions,
+    );
     final key = endpoint.apiKey;
     if (key != null && key.isNotEmpty) {
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $key');
     }
-    request.add(
-      utf8.encode(
-        jsonEncode({
-          'model': model.isEmpty ? 'zml_model' : model,
-          'messages': messages,
-          'max_tokens': ?maxTokens,
-          'temperature': ?temperature,
-          if (ignoreEos) 'ignore_eos': true,
-          'stream': true,
-          'stream_options': {
-            'include_usage': true,
-            // Running token counts per chunk (vLLM, llmd). Hosted APIs like
-            // OpenAI reject it as an unknown argument.
-            if (endpoint.selfHosted) 'continuous_usage_stats': true,
-          },
-        }),
-      ),
-    );
+    if (transcription == null) {
+      request.headers.contentType = ContentType.json;
+      request.headers.set(HttpHeaders.acceptHeader, 'text/event-stream');
+      request.contentLength = chatBody!.length;
+      request.add(chatBody);
+    } else {
+      final body = transcription.finalize();
+      transcription.headers.forEach(request.headers.set);
+      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      request.contentLength = transcription.contentLength;
+      await request.addStream(body);
+    }
     final response = await request.close();
     if (response.statusCode >= 400) {
       // The body isn't SSE — it's the server's error (usually an OpenAI-shape
@@ -113,6 +145,25 @@ Stream<ChatToken> _chatEvents(
       // of a bare "failed".
       final body = await response.transform(utf8.decoder).join();
       throw Exception('HTTP ${response.statusCode}: ${_errorSnippet(body)}');
+    }
+    if (transcription != null) {
+      final body = await response.transform(utf8.decoder).join();
+      final result = jsonDecode(body);
+      if (result is! Map || result['text'] is! String) {
+        throw Exception(
+          'Expected a transcript in the response: ${_errorSnippet(body)}',
+        );
+      }
+      final timings = result['timings'];
+      final decodeUs = timings is Map ? timings['decode_us'] : null;
+      yield (
+        content: result['text'] as String,
+        reasoning: null,
+        completionTokens: _outputTokenCount(result['usage']),
+        serverDecodeUs: decodeUs is int && decodeUs > 0 ? decodeUs : null,
+        finishReason: null,
+      );
+      return;
     }
     final lines = response
         .transform(utf8.decoder)
@@ -129,6 +180,7 @@ Stream<ChatToken> _chatEvents(
       } catch (_) {
         continue;
       }
+      if (json['error'] != null) throw Exception(_errorSnippet(payload));
       String? content;
       String? reasoning;
       String? finishReason;
@@ -144,15 +196,11 @@ Stream<ChatToken> _chatEvents(
           finishReason = choice['finish_reason'] as String;
         }
       }
-      int? completionTokens;
-      final usage = json['usage'];
-      if (usage is Map && usage['completion_tokens'] is num) {
-        completionTokens = (usage['completion_tokens'] as num).toInt();
-      }
       yield (
         content: content,
         reasoning: reasoning,
-        completionTokens: completionTokens,
+        completionTokens: _outputTokenCount(json['usage']),
+        serverDecodeUs: null,
         finishReason: finishReason,
       );
     }
@@ -163,6 +211,12 @@ Stream<ChatToken> _chatEvents(
   } finally {
     client.close(force: true);
   }
+}
+
+int? _outputTokenCount(Object? usage) {
+  if (usage is! Map) return null;
+  final count = usage['output_tokens'] ?? usage['completion_tokens'];
+  return count is num && count >= 0 && count % 1 == 0 ? count.toInt() : null;
 }
 
 /// A short, human-readable message for a network error thrown while talking to
@@ -214,6 +268,7 @@ typedef ChatBatchDelta = ({
   int index,
   int? startUs,
   int? firstTokenUs,
+  int? serverDecodeUs,
   String content,
   String reasoning,
   int chunks,
@@ -239,6 +294,8 @@ Stream<List<ChatBatchDelta>> streamChatBatch(
   double? temperature,
   String model = '',
   bool ignoreEos = false,
+  BenchmarkMode mode = BenchmarkMode.text,
+  BenchmarkAudioInput? audio,
   Duration interval = const Duration(milliseconds: 50),
 }) {
   final fromWorker = ReceivePort();
@@ -294,6 +351,8 @@ Stream<List<ChatBatchDelta>> streamChatBatch(
             model,
             ignoreEos,
             interval.inMicroseconds,
+            mode,
+            audio,
           ),
           onExit: fromWorker.sendPort,
           debugName: 'benchmark batch',
@@ -322,6 +381,7 @@ class _BatchProgress {
   final int index;
   int? startUs;
   int? firstTokenUs;
+  int? serverDecodeUs;
   bool sentFirst = false;
   final content = StringBuffer();
   final reasoning = StringBuffer();
@@ -338,6 +398,7 @@ class _BatchProgress {
       index: index,
       startUs: startUs,
       firstTokenUs: sentFirst ? null : firstTokenUs,
+      serverDecodeUs: serverDecodeUs,
       content: content.toString(),
       reasoning: reasoning.toString(),
       chunks: chunks,
@@ -368,6 +429,8 @@ Future<void> _chatBatchWorker(
     String,
     bool,
     int,
+    BenchmarkMode,
+    BenchmarkAudioInput?,
   )
   args,
 ) async {
@@ -381,6 +444,8 @@ Future<void> _chatBatchWorker(
     model,
     ignoreEos,
     us,
+    mode,
+    audio,
   ) = args;
   final progress = [for (var i = 1; i <= count; i++) _BatchProgress(i)];
   var remaining = count;
@@ -394,7 +459,7 @@ Future<void> _chatBatchWorker(
     if (deltas.isNotEmpty) out.send(deltas);
   }
 
-  final ticker = Timer.periodic(Duration(microseconds: us), (_) => send());
+  Timer? ticker;
 
   void finish(_BatchProgress p, {String? error}) {
     if (p.done) return;
@@ -407,7 +472,7 @@ Future<void> _chatBatchWorker(
     // The first completion freezes the aggregate; show it without waiting.
     if (remaining == count - 1) send();
     if (remaining == 0) {
-      ticker.cancel();
+      ticker?.cancel();
       send();
       Isolate.exit(out, null);
     }
@@ -417,7 +482,7 @@ Future<void> _chatBatchWorker(
   final subs = <StreamSubscription<ChatToken>>[];
   final control = RawReceivePort();
   control.handler = (_) {
-    ticker.cancel();
+    ticker?.cancel();
     for (final s in subs) {
       unawaited(s.cancel());
     }
@@ -425,36 +490,106 @@ Future<void> _chatBatchWorker(
   };
   out.send(control.sendPort);
 
-  for (final p in progress) {
-    p
-      ..startUs = now()
-      ..dirty = true;
-    subs.add(
-      streamChat(
+  List<int>? audioBytes;
+  List<int>? chatBody;
+  final mime = audio?.mimeType;
+  try {
+    if (mode.usesAudio) {
+      if (audio == null || mime == null) {
+        throw Exception('Choose a supported audio file.');
+      }
+      audioBytes = await File(audio.path).readAsBytes();
+      if (audioBytes.isEmpty) throw Exception('The audio file is empty.');
+    }
+    if (mode.streamsText) {
+      // Prepare once, before timing any request. Large recordings would
+      // otherwise be base64-encoded and JSON-serialized for every request.
+      chatBody = _encodeChatBody(
         endpoint,
-        messages,
+        mode == BenchmarkMode.audioChat
+            ? [
+                {
+                  'role': 'user',
+                  'content': [
+                    {'type': 'text', 'text': messages.single['content']!},
+                    {
+                      'type': 'audio_url',
+                      'audio_url': {
+                        'url': 'data:$mime;base64,${base64Encode(audioBytes!)}',
+                      },
+                    },
+                  ],
+                },
+              ]
+            : messages,
         maxTokens: maxTokens,
         temperature: temperature,
         model: model,
         ignoreEos: ignoreEos,
+        audioChat: mode == BenchmarkMode.audioChat,
+      );
+    }
+  } on Object catch (e) {
+    final error = e is FileSystemException
+        ? 'Could not read ${audio!.name}. ${e.osError?.message ?? e.message}'
+        : describeIoError(e);
+    for (final p in progress) {
+      finish(p, error: error);
+    }
+    return;
+  }
+
+  ticker = Timer.periodic(Duration(microseconds: us), (_) => send());
+  for (final p in progress) {
+    http.MultipartRequest? transcription;
+    if (mode == BenchmarkMode.transcriptions) {
+      final prompt = messages.single['content']!;
+      transcription =
+          http.MultipartRequest('POST', endpoint.audioTranscriptions)
+            ..fields.addAll({
+              'model': model.isEmpty ? 'zml_model' : model,
+              'response_format': 'json',
+              if (prompt.trim().isNotEmpty) 'prompt': prompt,
+              if (temperature != null) 'temperature': '$temperature',
+            })
+            ..files.add(
+              http.MultipartFile.fromBytes(
+                'file',
+                audioBytes!,
+                filename: audio!.name,
+                contentType: http.MediaType.parse(mime!),
+              ),
+            );
+    }
+    p
+      ..startUs = now()
+      ..dirty = true;
+    subs.add(
+      _streamCompletion(
+        endpoint,
+        chatBody: chatBody,
+        transcription: transcription,
       ).listen(
         (tok) {
           final content = tok.content;
           final reasoning = tok.reasoning;
           final hasContent = content != null && content.isNotEmpty;
           final hasReasoning = reasoning != null && reasoning.isNotEmpty;
-          if (hasContent || hasReasoning) p.firstTokenUs ??= now();
+          if (mode.streamsText && (hasContent || hasReasoning)) {
+            p.firstTokenUs ??= now();
+          }
           if (hasReasoning) {
             p.reasoning.write(reasoning);
             p.chunks++;
           }
           if (hasContent) {
             p.content.write(content);
-            p.chunks++;
+            if (mode.streamsText) p.chunks++;
           }
-          if (tok.completionTokens != null && tok.completionTokens! > 0) {
+          if (tok.completionTokens != null) {
             p.completionTokens = tok.completionTokens;
           }
+          if (tok.serverDecodeUs != null) p.serverDecodeUs = tok.serverDecodeUs;
           if (tok.finishReason != null) p.finishReason = tok.finishReason;
           p.dirty = true;
         },

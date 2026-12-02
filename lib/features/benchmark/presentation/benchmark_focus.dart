@@ -7,6 +7,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../models/benchmark_chat.dart';
 import '../application/benchmark_chat_controller.dart';
+import '../application/benchmark_controller.dart';
+import 'benchmark_request_card.dart';
 import 'reasoning_view.dart';
 
 /// Opens the clicked benchmark request as a chat: its prompt and reply seed the
@@ -153,6 +155,11 @@ class _ChatViewState extends ConsumerState<_ChatView> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final (mode, audioName) = ref.watch(
+      benchmarkControllerProvider(
+        widget.jobId,
+      ).select((run) => (run.sentMode, run.sentAudioName)),
+    );
     final chat = ref.watch(
       benchmarkChatControllerProvider(
         widget.jobId,
@@ -160,6 +167,7 @@ class _ChatViewState extends ConsumerState<_ChatView> {
         widget.endpoint,
       ),
     );
+    final firstTurn = mode.usesAudio && chat.turns.first.text.isEmpty ? 1 : 0;
     // Follow the tail as tokens stream in — unless the user scrolled away.
     ref.listen(
       benchmarkChatControllerProvider(
@@ -188,7 +196,10 @@ class _ChatViewState extends ConsumerState<_ChatView> {
                   children: [
                     Icon(AppIcons.benchmark, size: 15, color: c.textSecondary),
                     const SizedBox(width: AppSpacing.sm),
-                    Text('Chat', style: context.text.bodyStrong),
+                    Text(
+                      mode.usesAudio ? 'Transcript' : 'Chat',
+                      style: context.text.bodyStrong,
+                    ),
                     const SizedBox(width: AppSpacing.sm),
                     Text(
                       'request ${widget.index.toString().padLeft(2, '0')}',
@@ -197,12 +208,20 @@ class _ChatViewState extends ConsumerState<_ChatView> {
                       ),
                     ),
                     const Spacer(),
+                    if (mode.usesAudio && !chat.isStreaming)
+                      CopyButton(text: chat.turns.last.text),
                     AppIconButton(
                       icon: AppIcons.close,
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                   ],
                 ),
+                if (audioName != null)
+                  Text(
+                    audioName,
+                    style: context.text.monoSmall,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 const SizedBox(height: AppSpacing.lg),
                 Expanded(
                   child: Stack(
@@ -215,11 +234,11 @@ class _ChatViewState extends ConsumerState<_ChatView> {
                           // a light scroll moves by all of it.
                           dragStartBehavior: DragStartBehavior.down,
                           padding: EdgeInsets.zero,
-                          itemCount: chat.turns.length,
+                          itemCount: chat.turns.length - firstTurn,
                           separatorBuilder: (_, _) =>
                               const SizedBox(height: AppSpacing.xs),
                           itemBuilder: (context, i) {
-                            final turn = chat.turns[i];
+                            final turn = chat.turns[i + firstTurn];
                             // Selectable per turn (not across the whole
                             // list): one area spanning a lazy list whose
                             // items mount/unmount trips a selection-geometry
@@ -227,7 +246,8 @@ class _ChatViewState extends ConsumerState<_ChatView> {
                             return AppSelectionArea(
                               child: _Turn(
                                 turn: turn,
-                                onReplay: turn.fromUser
+                                mode: mode,
+                                onReplay: turn.fromUser && !mode.usesAudio
                                     ? () => _controller.replay(i)
                                     : null,
                               ),
@@ -255,31 +275,33 @@ class _ChatViewState extends ConsumerState<_ChatView> {
                 ),
                 // Live stats of the in-flight reply, pinned so they stay put
                 // while the transcript scrolls and the reply streams.
-                if (chat.isStreaming) ...[
+                if (chat.isStreaming && mode.streamsText) ...[
                   const SizedBox(height: AppSpacing.md),
                   _StreamingStats(turn: chat.turns.last),
                 ],
-                const SizedBox(height: AppSpacing.lg),
-                Row(
-                  children: [
-                    Expanded(
-                      child: AppTextField(
-                        controller: _prompt,
-                        prefix: '>',
-                        mono: true,
-                        autofocus: true,
-                        onSubmitted: (_) => _send(),
+                if (!mode.usesAudio) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppTextField(
+                          controller: _prompt,
+                          prefix: '>',
+                          mono: true,
+                          autofocus: true,
+                          onSubmitted: (_) => _send(),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    AppButton(
-                      label: 'Send',
-                      icon: AppIcons.send,
-                      variant: AppButtonVariant.primary,
-                      onPressed: chat.isStreaming ? null : _send,
-                    ),
-                  ],
-                ),
+                      const SizedBox(width: AppSpacing.md),
+                      AppButton(
+                        label: 'Send',
+                        icon: AppIcons.send,
+                        variant: AppButtonVariant.primary,
+                        onPressed: chat.isStreaming ? null : _send,
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -293,9 +315,10 @@ class _ChatViewState extends ConsumerState<_ChatView> {
 /// tinted band (marked `›`, with a replay button on hover), or the model's
 /// reply on the plain background (marked `•`) followed by its metrics.
 class _Turn extends StatelessWidget {
-  const _Turn({required this.turn, this.onReplay});
+  const _Turn({required this.turn, required this.mode, this.onReplay});
 
   final ChatTurn turn;
+  final BenchmarkMode mode;
   final VoidCallback? onReplay;
 
   @override
@@ -388,9 +411,9 @@ class _Turn extends StatelessWidget {
                   else
                     const SizedBox.shrink()
                 else
-                  // The model's reply, rendered as markdown.
-                  AppMarkdown(
+                  BenchmarkResponseText(
                     turn.text,
+                    mode: mode,
                     style: context.text.bodySecondary.copyWith(height: 1.55),
                   ),
                 // While streaming, the live stats are pinned above the composer
@@ -398,7 +421,7 @@ class _Turn extends StatelessWidget {
                 // land here once it finishes.
                 if (!turn.streaming) ...[
                   const SizedBox(height: AppSpacing.sm),
-                  _Metrics(turn: turn),
+                  _Metrics(turn: turn, showDecodeMetrics: mode.streamsText),
                 ],
               ],
             ),
@@ -436,14 +459,30 @@ class _StreamingStats extends StatelessWidget {
 
 /// The kept ttft / tokens / latency / throughput readout under a reply.
 class _Metrics extends StatelessWidget {
-  const _Metrics({required this.turn});
+  const _Metrics({required this.turn, this.showDecodeMetrics = true});
 
   final ChatTurn turn;
+  final bool showDecodeMetrics;
 
   String _ms(int? v) => v == null ? '—' : '${v}ms';
 
   @override
   Widget build(BuildContext context) {
+    if (!showDecodeMetrics) {
+      return Row(
+        children: [
+          _metric(context, 'lat', _ms(turn.latencyMs)),
+          if (turn.tokensPerSecond > 0) ...[
+            const SizedBox(width: AppSpacing.lg),
+            _metric(
+              context,
+              'decode',
+              '${turn.tokensPerSecond.toStringAsFixed(1)} tok/s',
+            ),
+          ],
+        ],
+      );
+    }
     final c = context.colors;
     final tpsColor = turn.streaming ? c.statusStarting : c.textMuted;
     return Row(

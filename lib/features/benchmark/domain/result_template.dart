@@ -1,3 +1,4 @@
+import '../../../core/execution/benchmark_audio.dart';
 import '../../../models/benchmark.dart';
 import '../../../models/saved_benchmark.dart';
 import '../../../models/settings.dart';
@@ -11,6 +12,8 @@ class BenchmarkResult {
     required this.endpoint,
     required this.model,
     required this.prompt,
+    this.mode = BenchmarkMode.text,
+    this.audioName,
     required this.batchSize,
     this.maxTokens,
     this.temperature,
@@ -31,10 +34,12 @@ class BenchmarkResult {
     // What was actually sent (the field, or the server's only model), else
     // `zml_model`.
     model: run.sentModel.isEmpty ? 'zml_model' : run.sentModel,
-    prompt: run.prompt,
+    prompt: run.resultPrompt,
+    mode: run.sentMode,
+    audioName: run.sentAudioName,
     batchSize: run.requests.isEmpty ? run.batchSize : run.requests.length,
-    maxTokens: run.maxTokens,
-    temperature: run.temperature,
+    maxTokens: run.resultOptions.maxTokens,
+    temperature: run.resultOptions.temperature,
     requests: run.requests,
     aggregateTokensPerSecond: run.aggregateTokensPerSecond,
     elapsed: run.elapsed,
@@ -52,6 +57,8 @@ class BenchmarkResult {
       final m => m,
     },
     prompt: b.prompt,
+    mode: b.mode,
+    audioName: b.audioName,
     batchSize: b.batchSize,
     maxTokens: b.maxTokens,
     temperature: b.temperature,
@@ -92,6 +99,8 @@ class BenchmarkResult {
   final String endpoint;
   final String model;
   final String prompt;
+  final BenchmarkMode mode;
+  final String? audioName;
   final int batchSize;
   final int? maxTokens;
   final double? temperature;
@@ -120,6 +129,10 @@ const resultVariables = <ResultVariable>[
   ResultVariable('ttft_ms', 'median time to first token'),
   ResultVariable('ttft_p90_ms', 'p90 time to first token'),
   ResultVariable('latency_ms', 'median full-request latency'),
+  ResultVariable('requests_per_s', 'successful requests per second'),
+  ResultVariable('output_tps', 'end-to-end output tokens per second'),
+  ResultVariable('mode', 'request mode'),
+  ResultVariable('audio_file', 'input audio filename'),
   ResultVariable('tokens', 'output tokens, all requests'),
   ResultVariable('tokens_avg', 'output tokens per request'),
   ResultVariable('ok', 'requests that finished'),
@@ -139,6 +152,9 @@ Map<String, String> resultValues(BenchmarkResult r) {
   final latencies = [for (final q in r.requests) ?q.latencyMs]..sort();
   final tokens = r.requests.fold(0, (sum, q) => sum + q.tokens);
   final produced = r.requests.where((q) => q.tokens > 0).length;
+  final ok = successfulRequests(r.requests);
+  final streams = r.mode.streamsText;
+  final averageTps = meanRequestTps(r.requests);
   String two(int n) => n.toString().padLeft(2, '0');
   return {
     'model': r.model,
@@ -146,18 +162,35 @@ Map<String, String> resultValues(BenchmarkResult r) {
     'endpoint': r.endpoint,
     'name': r.name,
     'batch': '${r.batchSize}',
-    'aggregate_tps': r.aggregateTokensPerSecond.toStringAsFixed(1),
-    'avg_tps': meanRequestTps(r.requests).toStringAsFixed(1),
-    'ttft_ms': '${_median(ttfts)}',
-    'ttft_p90_ms': '${_percentile(ttfts, 0.9)}',
-    'latency_ms': '${_median(latencies)}',
-    'tokens': '$tokens',
-    'tokens_avg': produced == 0 ? '0' : '${(tokens / produced).round()}',
-    'ok': '${_count(r, BenchmarkRequestStatus.done)}',
+    'aggregate_tps': streams
+        ? r.aggregateTokensPerSecond.toStringAsFixed(1)
+        : '—',
+    'avg_tps': streams || averageTps > 0 ? averageTps.toStringAsFixed(1) : '—',
+    'ttft_ms': streams ? '${_median(ttfts)}' : '—',
+    'ttft_p90_ms': streams ? '${_percentile(ttfts, 0.9)}' : '—',
+    'latency_ms': r.mode.usesAudio
+        ? medianSuccessfulLatencyMs(r.requests)?.toString() ?? '—'
+        : '${_median(latencies)}',
+    'requests_per_s': completedRequestsPerSecond(
+      ok,
+      r.elapsed,
+    ).toStringAsFixed(2),
+    'output_tps':
+        batchOutputTokensPerSecond(r.requests, r.elapsed)?.toStringAsFixed(1) ??
+        '—',
+    'mode': r.mode.label,
+    'audio_file': r.audioName ?? '',
+    'tokens': streams ? '$tokens' : '—',
+    'tokens_avg': streams
+        ? produced == 0
+              ? '0'
+              : '${(tokens / produced).round()}'
+        : '—',
+    'ok': '$ok',
     'failed': '${_count(r, BenchmarkRequestStatus.failed)}',
     'truncated': '${r.requests.where((q) => q.truncated).length}',
     'elapsed_s': (r.elapsed.inMilliseconds / 1000).toStringAsFixed(1),
-    'max_tokens': r.maxTokens?.toString() ?? '∞',
+    'max_tokens': streams ? r.maxTokens?.toString() ?? '∞' : '—',
     'temperature': r.temperature?.toString() ?? 'default',
     'prompt': r.prompt,
     'date': '${r.at.year}-${two(r.at.month)}-${two(r.at.day)}',
@@ -176,8 +209,19 @@ String renderResultTemplate(String template, Map<String, String> values) =>
     );
 
 /// [renderResultTemplate] over [r]'s values.
-String renderResult(String template, BenchmarkResult r) =>
-    renderResultTemplate(template, resultValues(r));
+String renderResult(String template, BenchmarkResult r) {
+  if (template == defaultResultTemplate && r.mode.usesAudio) {
+    const audio =
+        '\n• {mode} · {audio_file}\n'
+        '• Latency: {latency_ms} ms median · {requests_per_s} req/s';
+    template = r.mode.streamsText
+        ? '$defaultResultTemplate$audio'
+        : '*{model}* on {machine}, batch {batch}$audio\n'
+              '• Decode per request: {avg_tps} tok/s\n'
+              '• {ok}/{batch} ok in {elapsed_s} s';
+  }
+  return renderResultTemplate(template, resultValues(r));
+}
 
 int _count(BenchmarkResult r, BenchmarkRequestStatus status) =>
     r.requests.where((q) => q.status == status).length;

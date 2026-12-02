@@ -727,6 +727,28 @@ class $SavedBenchmarksTable extends SavedBenchmarks
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _audioNameMeta = const VerificationMeta(
+    'audioName',
+  );
+  @override
+  late final GeneratedColumn<String> audioName = GeneratedColumn<String>(
+    'audio_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _requestModeMeta = const VerificationMeta(
+    'requestMode',
+  );
+  @override
+  late final GeneratedColumn<String> requestMode = GeneratedColumn<String>(
+    'request_mode',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _modelMeta = const VerificationMeta('model');
   @override
   late final GeneratedColumn<String> model = GeneratedColumn<String>(
@@ -936,6 +958,8 @@ class $SavedBenchmarksTable extends SavedBenchmarks
     endpoint,
     machineName,
     prompt,
+    audioName,
+    requestMode,
     model,
     modelAlias,
     hardware,
@@ -1004,6 +1028,21 @@ class $SavedBenchmarksTable extends SavedBenchmarks
       );
     } else if (isInserting) {
       context.missing(_promptMeta);
+    }
+    if (data.containsKey('audio_name')) {
+      context.handle(
+        _audioNameMeta,
+        audioName.isAcceptableOrUnknown(data['audio_name']!, _audioNameMeta),
+      );
+    }
+    if (data.containsKey('request_mode')) {
+      context.handle(
+        _requestModeMeta,
+        requestMode.isAcceptableOrUnknown(
+          data['request_mode']!,
+          _requestModeMeta,
+        ),
+      );
     }
     if (data.containsKey('model')) {
       context.handle(
@@ -1175,6 +1214,14 @@ class $SavedBenchmarksTable extends SavedBenchmarks
         DriftSqlType.string,
         data['${effectivePrefix}prompt'],
       )!,
+      audioName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}audio_name'],
+      ),
+      requestMode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}request_mode'],
+      ),
       model: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}model'],
@@ -1266,6 +1313,8 @@ class SavedBenchmarkRow extends DataClass
   /// column existed fall back to the endpoint's host part.
   final String? machineName;
   final String prompt;
+  final String? audioName;
+  final String? requestMode;
 
   /// The run's request settings. Nullable: rows saved before they were
   /// tracked (and, for the last two, runs that left them to the server).
@@ -1301,6 +1350,8 @@ class SavedBenchmarkRow extends DataClass
     required this.endpoint,
     this.machineName,
     required this.prompt,
+    this.audioName,
+    this.requestMode,
     this.model,
     this.modelAlias,
     this.hardware,
@@ -1330,6 +1381,12 @@ class SavedBenchmarkRow extends DataClass
       map['machine_name'] = Variable<String>(machineName);
     }
     map['prompt'] = Variable<String>(prompt);
+    if (!nullToAbsent || audioName != null) {
+      map['audio_name'] = Variable<String>(audioName);
+    }
+    if (!nullToAbsent || requestMode != null) {
+      map['request_mode'] = Variable<String>(requestMode);
+    }
     if (!nullToAbsent || model != null) {
       map['model'] = Variable<String>(model);
     }
@@ -1376,6 +1433,12 @@ class SavedBenchmarkRow extends DataClass
           ? const Value.absent()
           : Value(machineName),
       prompt: Value(prompt),
+      audioName: audioName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(audioName),
+      requestMode: requestMode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(requestMode),
       model: model == null && nullToAbsent
           ? const Value.absent()
           : Value(model),
@@ -1422,6 +1485,8 @@ class SavedBenchmarkRow extends DataClass
       endpoint: serializer.fromJson<String>(json['endpoint']),
       machineName: serializer.fromJson<String?>(json['machineName']),
       prompt: serializer.fromJson<String>(json['prompt']),
+      audioName: serializer.fromJson<String?>(json['audioName']),
+      requestMode: serializer.fromJson<String?>(json['requestMode']),
       model: serializer.fromJson<String?>(json['model']),
       modelAlias: serializer.fromJson<String?>(json['modelAlias']),
       hardware: serializer.fromJson<String?>(json['hardware']),
@@ -1453,6 +1518,8 @@ class SavedBenchmarkRow extends DataClass
       'endpoint': serializer.toJson<String>(endpoint),
       'machineName': serializer.toJson<String?>(machineName),
       'prompt': serializer.toJson<String>(prompt),
+      'audioName': serializer.toJson<String?>(audioName),
+      'requestMode': serializer.toJson<String?>(requestMode),
       'model': serializer.toJson<String?>(model),
       'modelAlias': serializer.toJson<String?>(modelAlias),
       'hardware': serializer.toJson<String?>(hardware),
@@ -1482,6 +1549,8 @@ class SavedBenchmarkRow extends DataClass
     String? endpoint,
     Value<String?> machineName = const Value.absent(),
     String? prompt,
+    Value<String?> audioName = const Value.absent(),
+    Value<String?> requestMode = const Value.absent(),
     Value<String?> model = const Value.absent(),
     Value<String?> modelAlias = const Value.absent(),
     Value<String?> hardware = const Value.absent(),
@@ -1506,6 +1575,8 @@ class SavedBenchmarkRow extends DataClass
     endpoint: endpoint ?? this.endpoint,
     machineName: machineName.present ? machineName.value : this.machineName,
     prompt: prompt ?? this.prompt,
+    audioName: audioName.present ? audioName.value : this.audioName,
+    requestMode: requestMode.present ? requestMode.value : this.requestMode,
     model: model.present ? model.value : this.model,
     modelAlias: modelAlias.present ? modelAlias.value : this.modelAlias,
     hardware: hardware.present ? hardware.value : this.hardware,
@@ -1537,6 +1608,10 @@ class SavedBenchmarkRow extends DataClass
           ? data.machineName.value
           : this.machineName,
       prompt: data.prompt.present ? data.prompt.value : this.prompt,
+      audioName: data.audioName.present ? data.audioName.value : this.audioName,
+      requestMode: data.requestMode.present
+          ? data.requestMode.value
+          : this.requestMode,
       model: data.model.present ? data.model.value : this.model,
       modelAlias: data.modelAlias.present
           ? data.modelAlias.value
@@ -1582,6 +1657,8 @@ class SavedBenchmarkRow extends DataClass
           ..write('endpoint: $endpoint, ')
           ..write('machineName: $machineName, ')
           ..write('prompt: $prompt, ')
+          ..write('audioName: $audioName, ')
+          ..write('requestMode: $requestMode, ')
           ..write('model: $model, ')
           ..write('modelAlias: $modelAlias, ')
           ..write('hardware: $hardware, ')
@@ -1611,6 +1688,8 @@ class SavedBenchmarkRow extends DataClass
     endpoint,
     machineName,
     prompt,
+    audioName,
+    requestMode,
     model,
     modelAlias,
     hardware,
@@ -1639,6 +1718,8 @@ class SavedBenchmarkRow extends DataClass
           other.endpoint == this.endpoint &&
           other.machineName == this.machineName &&
           other.prompt == this.prompt &&
+          other.audioName == this.audioName &&
+          other.requestMode == this.requestMode &&
           other.model == this.model &&
           other.modelAlias == this.modelAlias &&
           other.hardware == this.hardware &&
@@ -1665,6 +1746,8 @@ class SavedBenchmarksCompanion extends UpdateCompanion<SavedBenchmarkRow> {
   final Value<String> endpoint;
   final Value<String?> machineName;
   final Value<String> prompt;
+  final Value<String?> audioName;
+  final Value<String?> requestMode;
   final Value<String?> model;
   final Value<String?> modelAlias;
   final Value<String?> hardware;
@@ -1690,6 +1773,8 @@ class SavedBenchmarksCompanion extends UpdateCompanion<SavedBenchmarkRow> {
     this.endpoint = const Value.absent(),
     this.machineName = const Value.absent(),
     this.prompt = const Value.absent(),
+    this.audioName = const Value.absent(),
+    this.requestMode = const Value.absent(),
     this.model = const Value.absent(),
     this.modelAlias = const Value.absent(),
     this.hardware = const Value.absent(),
@@ -1716,6 +1801,8 @@ class SavedBenchmarksCompanion extends UpdateCompanion<SavedBenchmarkRow> {
     required String endpoint,
     this.machineName = const Value.absent(),
     required String prompt,
+    this.audioName = const Value.absent(),
+    this.requestMode = const Value.absent(),
     this.model = const Value.absent(),
     this.modelAlias = const Value.absent(),
     this.hardware = const Value.absent(),
@@ -1751,6 +1838,8 @@ class SavedBenchmarksCompanion extends UpdateCompanion<SavedBenchmarkRow> {
     Expression<String>? endpoint,
     Expression<String>? machineName,
     Expression<String>? prompt,
+    Expression<String>? audioName,
+    Expression<String>? requestMode,
     Expression<String>? model,
     Expression<String>? modelAlias,
     Expression<String>? hardware,
@@ -1777,6 +1866,8 @@ class SavedBenchmarksCompanion extends UpdateCompanion<SavedBenchmarkRow> {
       if (endpoint != null) 'endpoint': endpoint,
       if (machineName != null) 'machine_name': machineName,
       if (prompt != null) 'prompt': prompt,
+      if (audioName != null) 'audio_name': audioName,
+      if (requestMode != null) 'request_mode': requestMode,
       if (model != null) 'model': model,
       if (modelAlias != null) 'model_alias': modelAlias,
       if (hardware != null) 'hardware': hardware,
@@ -1806,6 +1897,8 @@ class SavedBenchmarksCompanion extends UpdateCompanion<SavedBenchmarkRow> {
     Value<String>? endpoint,
     Value<String?>? machineName,
     Value<String>? prompt,
+    Value<String?>? audioName,
+    Value<String?>? requestMode,
     Value<String?>? model,
     Value<String?>? modelAlias,
     Value<String?>? hardware,
@@ -1832,6 +1925,8 @@ class SavedBenchmarksCompanion extends UpdateCompanion<SavedBenchmarkRow> {
       endpoint: endpoint ?? this.endpoint,
       machineName: machineName ?? this.machineName,
       prompt: prompt ?? this.prompt,
+      audioName: audioName ?? this.audioName,
+      requestMode: requestMode ?? this.requestMode,
       model: model ?? this.model,
       modelAlias: modelAlias ?? this.modelAlias,
       hardware: hardware ?? this.hardware,
@@ -1872,6 +1967,12 @@ class SavedBenchmarksCompanion extends UpdateCompanion<SavedBenchmarkRow> {
     }
     if (prompt.present) {
       map['prompt'] = Variable<String>(prompt.value);
+    }
+    if (audioName.present) {
+      map['audio_name'] = Variable<String>(audioName.value);
+    }
+    if (requestMode.present) {
+      map['request_mode'] = Variable<String>(requestMode.value);
     }
     if (model.present) {
       map['model'] = Variable<String>(model.value);
@@ -1943,6 +2044,8 @@ class SavedBenchmarksCompanion extends UpdateCompanion<SavedBenchmarkRow> {
           ..write('endpoint: $endpoint, ')
           ..write('machineName: $machineName, ')
           ..write('prompt: $prompt, ')
+          ..write('audioName: $audioName, ')
+          ..write('requestMode: $requestMode, ')
           ..write('model: $model, ')
           ..write('modelAlias: $modelAlias, ')
           ..write('hardware: $hardware, ')
@@ -3567,6 +3670,8 @@ typedef $$SavedBenchmarksTableCreateCompanionBuilder =
       required String endpoint,
       Value<String?> machineName,
       required String prompt,
+      Value<String?> audioName,
+      Value<String?> requestMode,
       Value<String?> model,
       Value<String?> modelAlias,
       Value<String?> hardware,
@@ -3594,6 +3699,8 @@ typedef $$SavedBenchmarksTableUpdateCompanionBuilder =
       Value<String> endpoint,
       Value<String?> machineName,
       Value<String> prompt,
+      Value<String?> audioName,
+      Value<String?> requestMode,
       Value<String?> model,
       Value<String?> modelAlias,
       Value<String?> hardware,
@@ -3646,6 +3753,16 @@ class $$SavedBenchmarksTableFilterComposer
 
   ColumnFilters<String> get prompt => $composableBuilder(
     column: $table.prompt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get audioName => $composableBuilder(
+    column: $table.audioName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get requestMode => $composableBuilder(
+    column: $table.requestMode,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3774,6 +3891,16 @@ class $$SavedBenchmarksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get audioName => $composableBuilder(
+    column: $table.audioName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get requestMode => $composableBuilder(
+    column: $table.requestMode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get model => $composableBuilder(
     column: $table.model,
     builder: (column) => ColumnOrderings(column),
@@ -3891,6 +4018,14 @@ class $$SavedBenchmarksTableAnnotationComposer
   GeneratedColumn<String> get prompt =>
       $composableBuilder(column: $table.prompt, builder: (column) => column);
 
+  GeneratedColumn<String> get audioName =>
+      $composableBuilder(column: $table.audioName, builder: (column) => column);
+
+  GeneratedColumn<String> get requestMode => $composableBuilder(
+    column: $table.requestMode,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get model =>
       $composableBuilder(column: $table.model, builder: (column) => column);
 
@@ -4004,6 +4139,8 @@ class $$SavedBenchmarksTableTableManager
                 Value<String> endpoint = const Value.absent(),
                 Value<String?> machineName = const Value.absent(),
                 Value<String> prompt = const Value.absent(),
+                Value<String?> audioName = const Value.absent(),
+                Value<String?> requestMode = const Value.absent(),
                 Value<String?> model = const Value.absent(),
                 Value<String?> modelAlias = const Value.absent(),
                 Value<String?> hardware = const Value.absent(),
@@ -4029,6 +4166,8 @@ class $$SavedBenchmarksTableTableManager
                 endpoint: endpoint,
                 machineName: machineName,
                 prompt: prompt,
+                audioName: audioName,
+                requestMode: requestMode,
                 model: model,
                 modelAlias: modelAlias,
                 hardware: hardware,
@@ -4056,6 +4195,8 @@ class $$SavedBenchmarksTableTableManager
                 required String endpoint,
                 Value<String?> machineName = const Value.absent(),
                 required String prompt,
+                Value<String?> audioName = const Value.absent(),
+                Value<String?> requestMode = const Value.absent(),
                 Value<String?> model = const Value.absent(),
                 Value<String?> modelAlias = const Value.absent(),
                 Value<String?> hardware = const Value.absent(),
@@ -4081,6 +4222,8 @@ class $$SavedBenchmarksTableTableManager
                 endpoint: endpoint,
                 machineName: machineName,
                 prompt: prompt,
+                audioName: audioName,
+                requestMode: requestMode,
                 model: model,
                 modelAlias: modelAlias,
                 hardware: hardware,
