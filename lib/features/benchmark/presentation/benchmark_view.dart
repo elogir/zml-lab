@@ -686,12 +686,6 @@ class _AggregateBar extends StatelessWidget {
           Expanded(
             child: StatGrid(
               children: [
-                if (mode.usesAudio)
-                  _Stat(
-                    label: 'OUTPUT RATE',
-                    value: run.outputTokensPerSecond?.toStringAsFixed(1) ?? '—',
-                    unit: 'tok/s',
-                  ),
                 if (mode.streamsText) ...[
                   _Stat(
                     label: 'AGGREGATE',

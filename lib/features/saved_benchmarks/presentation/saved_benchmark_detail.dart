@@ -284,12 +284,6 @@ class _Stats extends StatelessWidget {
             // window (the popup shrinks with it).
             child: StatGrid(
               children: [
-                if (b.mode.usesAudio)
-                  _Stat(
-                    label: 'OUTPUT RATE',
-                    value: b.outputTokensPerSecond?.toStringAsFixed(1) ?? '—',
-                    unit: 'tok/s',
-                  ),
                 if (b.mode.streamsText) ...[
                   _Stat(
                     label: 'AGGREGATE',

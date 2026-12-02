@@ -49,25 +49,6 @@ OpenAI-compatible endpoint. Get it from the
 - **Updates**: checks GitHub releases and downloads only when you click
   *Update to …*.
 
-### Benchmarking transcription
-
-1. Point **Benchmark** at your inference server and select its served model.
-2. Select **Transcriptions** for llmd or another server with a multipart
-   `/v1/audio/transcriptions` API. With llmd, use a WAV file, batch size 1,
-   and leave Prompt and Temp blank. Select **Audio chat** for Nemotron 3.5
-   Transcribe’s vLLM chat-completions API. [NVIDIA serving guide](https://docs.nvidia.com/nemo/speech/nightly/speechlm2/nemotron_transcribe.html)
-3. Choose a local audio file, set the batch size, and click **Send batch**.
-   The same recording is sent in each request. Audio chat supplies an editable
-   transcription instruction. NVIDIA's example uses a 16 kHz mono WAV file.
-
-Audio runs report median latency and successful requests per second. **Output
-rate** divides server-reported output tokens by batch wall time, including upload.
-For multipart transcriptions, **Decode / req** divides the number of tokens
-after the first by the server's first-to-last-token time (`timings.decode_us`).
-Audio chat measures decode throughput and time to first token from the text
-stream. A dash indicates missing usage or timing data. Saved runs store the
-filename, mode, transcripts, and measurements.
-
 ## Screenshots
 
 ![Perf report: throughput, request rate and latency percentiles after a 30 s run at concurrency 16](docs/images/perf-report.png)

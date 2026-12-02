@@ -229,9 +229,6 @@ abstract class BenchmarkRun with _$BenchmarkRun {
   int get completed =>
       requests.where((r) => r.status.isTerminal).length;
 
-  double? get outputTokensPerSecond =>
-      batchOutputTokensPerSecond(requests, elapsed);
-
   /// Mean decode rate of a single request across the run — the average of each
   /// request's tok/s (over those that produced any). Unlike [aggregateTokens
   /// PerSecond] this doesn't scale with batch size, so it reads as "how fast is

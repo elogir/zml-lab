@@ -472,30 +472,29 @@ class BenchmarkController extends _$BenchmarkController {
       }
       p.dirty = false;
       final endRef = p.endAt ?? now;
-      final decodeMs = p.firstTokenAt == null
-          ? 0
-          : endRef.difference(p.firstTokenAt!).inMilliseconds;
-      // Rate of the tokens *after* the first, over the first→last interval.
-      // Using (tokens-1) — and ignoring a sub-50ms warm-up while still
-      // streaming — avoids the huge early spike from dividing a single token
-      // by a near-zero elapsed time (which made avg tok/s start around 1000).
-      final settled = p.status.isTerminal;
-      final serverDecodeUs = p.serverDecodeUs;
-      final tps = switch (p.tokens) {
-        <= 1 => 0.0,
-        final tokens when serverDecodeUs != null =>
-          (tokens - 1) * Duration.microsecondsPerSecond / serverDecodeUs,
-        final tokens when decodeMs > 0 && (settled || decodeMs >= 50) =>
-          (tokens - 1) * Duration.millisecondsPerSecond / decodeMs,
-        _ => 0.0,
-      };
+      final firstTokenAt = p.firstTokenAt;
+      final decodeUs =
+          p.serverDecodeUs ??
+          (firstTokenAt == null
+              ? 0
+              : endRef.difference(firstTokenAt).inMicroseconds);
+      // Measure tokens after the first. Give live streams a 50 ms window
+      // before displaying their rate so the first few tokens don't spike it.
+      final tokens = p.tokens;
+      final tps =
+          tokens > 1 &&
+              decodeUs > 0 &&
+              (p.status.isTerminal ||
+                  decodeUs >= 50 * Duration.microsecondsPerMillisecond)
+          ? (tokens - 1) * Duration.microsecondsPerSecond / decodeUs
+          : 0.0;
       requests.add(
         p.published = BenchmarkRequest(
           index: p.index,
           status: p.status,
           text: p.text,
           reasoning: p.reasoningText,
-          tokens: p.tokens,
+          tokens: tokens,
           reportedOutputTokens: p.usageTokens,
           tokensPerSecond: tps,
           ttftMs: p.firstTokenAt?.difference(p.start).inMilliseconds,

@@ -204,15 +204,6 @@ List<_Measure> _measures(SavedKind kind) {
       ChatEntry b(SavedEntry e) => e as ChatEntry;
       return [
         _Measure(
-          'Output rate',
-          (e) => b(e).benchmark.mode.usesAudio
-              ? b(e).benchmark.outputTokensPerSecond
-              : null,
-          unit: 'tok/s',
-          better: _Better.higher,
-          digits: 1,
-        ),
-        _Measure(
           'Aggregate',
           (e) => b(e).benchmark.mode.streamsText ? e.throughput : null,
           unit: 'tok/s',
@@ -220,7 +211,7 @@ List<_Measure> _measures(SavedKind kind) {
           digits: 1,
         ),
         _Measure(
-          'Per request',
+          'Decode per request',
           (e) {
             final run = b(e).benchmark;
             final tps = run.averageTokensPerSecond;

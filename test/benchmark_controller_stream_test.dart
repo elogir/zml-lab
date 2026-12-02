@@ -159,13 +159,6 @@ void main() {
       );
       expect(chat.requests.map((r) => r.tokens), [3, 3]);
       expect(chat.requests.map((r) => r.reportedOutputTokens), [3, 3]);
-      expect(
-        chat.outputTokensPerSecond,
-        closeTo(
-          6 * Duration.microsecondsPerSecond / chat.elapsed.inMicroseconds,
-          0.001,
-        ),
-      );
       expect(chat.requests.every((r) => r.ttftMs != null), isTrue);
       expect(uploads, hasLength(2));
       for (final (path, authorization, body) in uploads) {
@@ -210,15 +203,6 @@ void main() {
       }
       expect(transcription.averageTokensPerSecond, 500);
       expect(transcription.aggregateTokensPerSecond, 0);
-      expect(
-        transcription.outputTokensPerSecond,
-        closeTo(
-          10 *
-              Duration.microsecondsPerSecond /
-              transcription.elapsed.inMicroseconds,
-          0.001,
-        ),
-      );
       expect(uploads, hasLength(2));
       for (final (path, authorization, body) in uploads) {
         expect(path, '/proxy/v1/audio/transcriptions');
@@ -232,12 +216,12 @@ void main() {
 
       transcriptionDecodeUs = null;
       final withoutTiming = await runBatch();
-      expect(withoutTiming.outputTokensPerSecond, isNotNull);
+      expect(withoutTiming.requests.map((r) => r.tokens), [5, 5]);
       expect(withoutTiming.averageTokensPerSecond, 0);
 
       reportsTranscriptionTokens = false;
       final durationOnly = await runBatch();
-      expect(durationOnly.outputTokensPerSecond, isNull);
+      expect(durationOnly.averageTokensPerSecond, 0);
       expect(
         durationOnly.requests.every((r) => r.reportedOutputTokens == null),
         isTrue,

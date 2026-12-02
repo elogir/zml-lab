@@ -130,10 +130,7 @@ const resultVariables = <ResultVariable>[
   ResultVariable('ttft_p90_ms', 'p90 time to first token'),
   ResultVariable('latency_ms', 'median full-request latency'),
   ResultVariable('requests_per_s', 'successful requests per second'),
-  ResultVariable(
-    'output_tps',
-    'server-reported output tokens per second of batch time',
-  ),
+  ResultVariable('output_tps', 'end-to-end output tokens per second'),
   ResultVariable('mode', 'request mode'),
   ResultVariable('audio_file', 'input audio filename'),
   ResultVariable('tokens', 'output tokens, all requests'),
@@ -216,8 +213,7 @@ String renderResult(String template, BenchmarkResult r) {
   if (template == defaultResultTemplate && r.mode.usesAudio) {
     const audio =
         '\n• {mode} · {audio_file}\n'
-        '• Latency: {latency_ms} ms median · {requests_per_s} req/s\n'
-        '• Output rate: {output_tps} tok/s';
+        '• Latency: {latency_ms} ms median · {requests_per_s} req/s';
     template = r.mode.streamsText
         ? '$defaultResultTemplate$audio'
         : '*{model}* on {machine}, batch {batch}$audio\n'

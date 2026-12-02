@@ -155,14 +155,14 @@ void main() {
         await tester.tap(find.text('Audio chat'));
         await tester.pumpAndSettle();
         expect(find.text('Choose audio'), findsOneWidget);
-        expect(find.text('OUTPUT RATE'), findsOneWidget);
+        expect(find.text('AVG / REQ'), findsOneWidget);
         expect(find.text('Ignore EOS'), findsWidgets);
         expect(tester.takeException(), isNull);
 
         await tester.tap(find.text('Transcriptions'));
         await tester.pumpAndSettle();
         expect(find.text('Choose audio'), findsOneWidget);
-        expect(find.text('OUTPUT RATE'), findsOneWidget);
+        expect(find.text('OUTPUT RATE'), findsNothing);
         expect(find.text('DECODE / REQ'), findsOneWidget);
         expect(find.text('Max tokens'), findsNothing);
         expect(find.text('Ignore EOS'), findsNothing);

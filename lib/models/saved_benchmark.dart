@@ -104,7 +104,4 @@ abstract class SavedBenchmark with _$SavedBenchmark {
 
   /// Mean per-request tok/s across the saved run (see [meanRequestTps]).
   double get averageTokensPerSecond => meanRequestTps(requests);
-
-  double? get outputTokensPerSecond =>
-      batchOutputTokensPerSecond(requests, Duration(milliseconds: elapsedMs));
 }

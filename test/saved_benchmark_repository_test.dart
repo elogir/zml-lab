@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zml_lab/core/database/database.dart';
 import 'package:zml_lab/core/execution/benchmark_audio.dart';
+import 'package:zml_lab/features/benchmark/domain/result_template.dart';
 import 'package:zml_lab/models/benchmark.dart';
 import 'package:zml_lab/models/saved_benchmark.dart';
 import 'package:zml_lab/repositories/saved_benchmark_repository.dart';
@@ -69,7 +70,10 @@ void main() {
     expect(audio.mode, BenchmarkMode.audioChat);
     expect(audio.audioName, 'meeting.wav');
     expect(audio.requests.single.reportedOutputTokens, 72);
-    expect(audio.outputTokensPerSecond, 36);
+    expect(
+      resultValues(BenchmarkResult.fromSaved(audio))['output_tps'],
+      '36.0',
+    );
   }
 
   test('saved runs round-trip their request settings (fresh database)', () {
