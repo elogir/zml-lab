@@ -1,6 +1,59 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../core/execution/benchmark_audio.dart';
+
 part 'benchmark.freezed.dart';
+
+const defaultAudioChatPrompt =
+    'Transcribe the audio verbatim in its original language. Include fillers '
+    'and repetitions, add punctuation and capitalization, and return only '
+    'the transcript.';
+
+typedef BenchmarkOptions = ({
+  int? maxTokens,
+  double? temperature,
+  bool ignoreEos,
+});
+
+int successfulRequests(List<BenchmarkRequest> requests) =>
+    requests.where((r) => r.status == BenchmarkRequestStatus.done).length;
+
+int? medianSuccessfulLatencyMs(List<BenchmarkRequest> requests) {
+  final latencies = [
+    for (final r in requests)
+      if (r.status == BenchmarkRequestStatus.done) ?r.latencyMs,
+  ]..sort();
+  if (latencies.isEmpty) return null;
+  final mid = latencies.length ~/ 2;
+  return latencies.length.isOdd
+      ? latencies[mid]
+      : ((latencies[mid - 1] + latencies[mid]) / 2).round();
+}
+
+double completedRequestsPerSecond(int count, Duration elapsed) =>
+    elapsed.inMicroseconds <= 0
+    ? 0
+    : count * Duration.microsecondsPerSecond / elapsed.inMicroseconds;
+
+/// Server-reported output from successful requests per second of batch time.
+double? batchOutputTokensPerSecond(
+  List<BenchmarkRequest> requests,
+  Duration elapsed,
+) {
+  if (elapsed <= Duration.zero) return null;
+  var total = 0;
+  var hasUsage = false;
+  for (final request in requests) {
+    if (request.status != BenchmarkRequestStatus.done) continue;
+    final tokens = request.reportedOutputTokens;
+    if (tokens == null) return null;
+    total += tokens;
+    hasUsage = true;
+  }
+  return hasUsage
+      ? total * Duration.microsecondsPerSecond / elapsed.inMicroseconds
+      : null;
+}
 
 /// One time-series point sampled during a run: at [elapsedMs] into the run the
 /// batch was producing [tps] tokens/second in aggregate (summed over the
@@ -78,6 +131,9 @@ abstract class BenchmarkRequest with _$BenchmarkRequest {
     /// answer for reasoning models. Empty when the model doesn't emit any.
     @Default('') String reasoning,
     @Default(0) int tokens,
+
+    /// The output count from API usage, when supplied. Excludes input tokens.
+    int? reportedOutputTokens,
     @Default(0) double tokensPerSecond,
     int? ttftMs,
     int? latencyMs,
@@ -105,6 +161,16 @@ abstract class BenchmarkRun with _$BenchmarkRun {
   const factory BenchmarkRun({
     required String prompt,
     required int batchSize,
+    @Default(BenchmarkMode.text) BenchmarkMode mode,
+    BenchmarkAudioInput? audioInput,
+    @Default(defaultAudioChatPrompt) String audioChatPrompt,
+    @Default('') String transcriptionPrompt,
+
+    /// Settings that describe the displayed batch even after editing inputs.
+    @Default(BenchmarkMode.text) BenchmarkMode sentMode,
+    String? sentAudioName,
+    String? sentPrompt,
+    BenchmarkOptions? sentOptions,
 
     /// Per-request output-token cap. Null means unlimited — the server decides
     /// (it stops at its max sequence length).
@@ -149,8 +215,22 @@ abstract class BenchmarkRun with _$BenchmarkRun {
     @Default(0.0) double frozenAggregate,
   }) = _BenchmarkRun;
 
+  String get inputPrompt => switch (mode) {
+    BenchmarkMode.text => prompt,
+    BenchmarkMode.audioChat => audioChatPrompt,
+    BenchmarkMode.transcriptions => transcriptionPrompt,
+  };
+
+  String get resultPrompt => sentPrompt ?? prompt;
+  BenchmarkOptions get resultOptions =>
+      sentOptions ??
+      (maxTokens: maxTokens, temperature: temperature, ignoreEos: ignoreEos);
+
   int get completed =>
       requests.where((r) => r.status.isTerminal).length;
+
+  double? get outputTokensPerSecond =>
+      batchOutputTokensPerSecond(requests, elapsed);
 
   /// Mean decode rate of a single request across the run — the average of each
   /// request's tok/s (over those that produced any). Unlike [aggregateTokens

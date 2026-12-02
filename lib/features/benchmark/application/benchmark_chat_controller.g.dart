@@ -87,7 +87,7 @@ final class BenchmarkChatControllerProvider
 }
 
 String _$benchmarkChatControllerHash() =>
-    r'db73c585673aaa375e65d5bc1100812fae401be1';
+    r'd12f8290310ba45793c8c5f2080f85de141632f4';
 
 /// Drives a real chat with a job's endpoint inside the benchmark focus popup.
 /// Seeded (per job + request) from the clicked benchmark request; each [send]

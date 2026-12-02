@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../core/execution/benchmark_audio.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/util/markdown_tail.dart';
 import '../../../core/widgets/widgets.dart';
@@ -14,11 +15,35 @@ Color benchmarkStatusColor(BenchmarkRequestStatus status, AppColors c) =>
       BenchmarkRequestStatus.failed => c.statusFailed,
     };
 
+class BenchmarkResponseText extends StatelessWidget {
+  const BenchmarkResponseText(
+    this.text, {
+    super.key,
+    required this.mode,
+    required this.style,
+  });
+
+  final String text;
+  final BenchmarkMode mode;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => mode.usesAudio
+      ? Text(text, style: style)
+      : AppMarkdown(text, style: style);
+}
+
 /// One streaming request in the benchmark grid.
 class BenchmarkRequestCard extends StatelessWidget {
-  const BenchmarkRequestCard({super.key, required this.request, this.onExpand});
+  const BenchmarkRequestCard({
+    super.key,
+    required this.request,
+    this.mode = BenchmarkMode.text,
+    this.onExpand,
+  });
 
   final BenchmarkRequest request;
+  final BenchmarkMode mode;
   final VoidCallback? onExpand;
 
   /// How much of the reply the card renders — comfortably more than fits.
@@ -51,7 +76,10 @@ class BenchmarkRequestCard extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.sm),
               Text(
-                request.status.label,
+                !mode.streamsText &&
+                        request.status == BenchmarkRequestStatus.streaming
+                    ? 'running'
+                    : request.status.label,
                 style: context.text.small.copyWith(color: dot),
               ),
               if (request.truncated) ...[
@@ -61,18 +89,20 @@ class BenchmarkRequestCard extends StatelessWidget {
                   style: context.text.small.copyWith(color: c.statusStarting),
                 ),
               ],
-              const Spacer(),
-              Text(
-                request.tokensPerSecond > 0
-                    ? request.tokensPerSecond.toStringAsFixed(1)
-                    : '—',
-                style: context.text.mono.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: c.statusRunning,
+              if (mode.streamsText || request.tokensPerSecond > 0) ...[
+                const Spacer(),
+                Text(
+                  request.tokensPerSecond > 0
+                      ? request.tokensPerSecond.toStringAsFixed(1)
+                      : '—',
+                  style: context.text.mono.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: c.statusRunning,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 3),
-              Text('t/s', style: context.text.monoSmall),
+                const SizedBox(width: 3),
+                Text('t/s', style: context.text.monoSmall),
+              ],
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -129,11 +159,12 @@ class BenchmarkRequestCard extends StatelessWidget {
                                     ),
                                     dense: true,
                                   ),
-                                AppMarkdown(
+                                BenchmarkResponseText(
                                   markdownTail(
                                     request.text,
                                     maxChars: _previewChars,
                                   ),
+                                  mode: mode,
                                   style: context.text.small.copyWith(
                                     color: c.textSecondary,
                                     height: 1.5,
@@ -150,10 +181,12 @@ class BenchmarkRequestCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           Row(
             children: [
-              _Metric(label: 'ttft', value: _ms(request.ttftMs)),
-              const SizedBox(width: AppSpacing.lg),
-              _Metric(label: 'tok', value: '${request.tokens}'),
-              const SizedBox(width: AppSpacing.lg),
+              if (mode.streamsText) ...[
+                _Metric(label: 'ttft', value: _ms(request.ttftMs)),
+                const SizedBox(width: AppSpacing.lg),
+                _Metric(label: 'tok', value: '${request.tokens}'),
+                const SizedBox(width: AppSpacing.lg),
+              ],
               _Metric(label: 'lat', value: _ms(request.latencyMs)),
             ],
           ),

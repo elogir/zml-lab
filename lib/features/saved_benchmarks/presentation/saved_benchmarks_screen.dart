@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/util/format.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../models/benchmark.dart';
 import '../../perf/presentation/perf_report_detail.dart';
 import '../application/saved_benchmarks_providers.dart';
 import '../domain/saved_entry.dart';
@@ -669,6 +670,10 @@ class _BenchmarkCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final b = entry.benchmark;
+    final mode = b.mode;
+    final medianLatency = mode.usesAudio
+        ? medianSuccessfulLatencyMs(b.requests)
+        : null;
     final browser = ref.read(savedBrowserProvider.notifier);
 
     return AppCard(
@@ -703,7 +708,12 @@ class _BenchmarkCard extends ConsumerWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Text(
-                b.aggregateTokensPerSecond.toStringAsFixed(1),
+                mode.streamsText
+                    ? b.aggregateTokensPerSecond.toStringAsFixed(1)
+                    : completedRequestsPerSecond(
+                        successfulRequests(b.requests),
+                        Duration(milliseconds: b.elapsedMs),
+                      ).toStringAsFixed(2),
                 style: context.text.mono.copyWith(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
@@ -711,14 +721,20 @@ class _BenchmarkCard extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 4),
-              Text('tok/s agg', style: context.text.monoSmall),
+              Text(
+                mode.streamsText ? 'tok/s agg' : 'req/s',
+                style: context.text.monoSmall,
+              ),
               const SizedBox(width: AppSpacing.lg),
               _Metrics([
-                _Metric(
-                  label: 'avg',
-                  value: '${b.averageTokensPerSecond.toStringAsFixed(1)} t/s',
-                ),
-                _Metric(label: 'ttft', value: '${b.medianTtftMs}ms'),
+                if (mode.streamsText) ...[
+                  _Metric(
+                    label: 'avg',
+                    value: '${b.averageTokensPerSecond.toStringAsFixed(1)} t/s',
+                  ),
+                  _Metric(label: 'ttft', value: '${b.medianTtftMs}ms'),
+                ] else if (medianLatency != null)
+                  _Metric(label: 'lat p50', value: '${medianLatency}ms'),
                 _Metric(
                   label: 'elapsed',
                   value: '${(b.elapsedMs / 1000).toStringAsFixed(1)}s',

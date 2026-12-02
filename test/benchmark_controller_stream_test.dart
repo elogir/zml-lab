@@ -59,6 +59,199 @@ Future<HttpServer> _fakeServer({
 }
 
 void main() {
+  testWidgets('audio chat and multipart send the selected file in every request', (
+    tester,
+  ) async {
+    final mocked = HttpOverrides.current;
+    HttpOverrides.global = null;
+    addTearDown(() => HttpOverrides.global = mocked);
+
+    await tester.runAsync(() async {
+      final directory = await Directory.systemTemp.createTemp(
+        'benchmark-audio-',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final file = File('${directory.path}/sample.WAV');
+      final bytes = [82, 73, 70, 70, 0, 255, 13, 10];
+      await file.writeAsBytes(bytes);
+
+      final uploads = <(String, String?, String)>[];
+      var reportsTranscriptionTokens = true;
+      int? transcriptionDecodeUs = 8000;
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) async {
+        final path = request.uri.path;
+        final multipart = path.endsWith('/audio/transcriptions');
+        final body = await (multipart ? latin1 : utf8).decoder
+            .bind(request)
+            .join();
+        uploads.add((path, request.headers.value('authorization'), body));
+        if (multipart) {
+          request.response.write(
+            jsonEncode({
+              'text': 'Multipart transcript',
+              'usage': reportsTranscriptionTokens
+                  ? {'type': 'tokens', 'input_tokens': 100, 'output_tokens': 5}
+                  : {'type': 'duration', 'seconds': 5},
+              'timings': {'decode_us': transcriptionDecodeUs},
+            }),
+          );
+        } else {
+          request.response
+            ..headers.contentType = ContentType('text', 'event-stream')
+            ..write(
+              'data: {"choices":[{"delta":{"content":"Chat transcript"}}]}\n\n',
+            )
+            ..write(
+              'data: {"choices":[{"finish_reason":"stop"}],"usage":{"completion_tokens":3}}\n\n',
+            )
+            ..write('data: [DONE]\n\n');
+        }
+        await request.response.close();
+      });
+
+      final endpoint = ChatEndpoint(
+        Uri.http('127.0.0.1:${server.port}', '/proxy/v1/'),
+        apiKey: 'test-key',
+      );
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final provider = benchmarkControllerProvider('audio');
+      final controller = container.read(provider.notifier)
+        ..setBatchSize(2)
+        ..setModel('org/transcribe')
+        ..setMaxTokens(64)
+        ..setMode(BenchmarkMode.audioChat);
+
+      await controller.start(endpoint: endpoint);
+      expect(
+        container.read(provider).startError,
+        contains('Choose an audio file'),
+      );
+      expect(uploads, isEmpty);
+      controller.setAudioInput(
+        BenchmarkAudioInput(path: file.path, name: 'sample.WAV'),
+      );
+
+      Future<BenchmarkRun> runBatch() async {
+        await controller.start(endpoint: endpoint);
+        final deadline = DateTime.now().add(const Duration(seconds: 10));
+        while (container.read(provider).isRunning &&
+            DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+        final run = container.read(provider);
+        expect(run.isRunning, isFalse);
+        expect(run.sentAudioName, 'sample.WAV');
+        expect(
+          run.requests.map((r) => r.status),
+          List.filled(2, BenchmarkRequestStatus.done),
+        );
+        return run;
+      }
+
+      final chat = await runBatch();
+      expect(chat.sentMode, BenchmarkMode.audioChat);
+      expect(
+        chat.requests.map((r) => r.text),
+        List.filled(2, 'Chat transcript'),
+      );
+      expect(chat.requests.map((r) => r.tokens), [3, 3]);
+      expect(chat.requests.map((r) => r.reportedOutputTokens), [3, 3]);
+      expect(
+        chat.outputTokensPerSecond,
+        closeTo(
+          6 * Duration.microsecondsPerSecond / chat.elapsed.inMicroseconds,
+          0.001,
+        ),
+      );
+      expect(chat.requests.every((r) => r.ttftMs != null), isTrue);
+      expect(uploads, hasLength(2));
+      for (final (path, authorization, body) in uploads) {
+        expect(path, '/proxy/v1/chat/completions');
+        expect(authorization, 'Bearer test-key');
+        final json = jsonDecode(body) as Map<String, dynamic>;
+        expect(json['model'], 'org/transcribe');
+        expect(json['max_tokens'], 64);
+        expect(json['stream'], isTrue);
+        expect(json['chat_template_kwargs'], {'enable_thinking': false});
+        expect(json['messages'], [
+          {
+            'role': 'user',
+            'content': [
+              {'type': 'text', 'text': defaultAudioChatPrompt},
+              {
+                'type': 'audio_url',
+                'audio_url': {
+                  'url': 'data:audio/wav;base64,${base64Encode(bytes)}',
+                },
+              },
+            ],
+          },
+        ]);
+      }
+
+      uploads.clear();
+      controller
+        ..setMode(BenchmarkMode.transcriptions)
+        ..setPrompt('Transcribe the clip');
+      final transcription = await runBatch();
+      expect(transcription.sentMode, BenchmarkMode.transcriptions);
+      expect(transcription.samples, isEmpty);
+      expect(transcription.resultOptions.maxTokens, isNull);
+      for (final request in transcription.requests) {
+        expect(request.text, 'Multipart transcript');
+        expect(request.tokens, 5);
+        expect(request.reportedOutputTokens, 5);
+        expect(request.tokensPerSecond, 500);
+        expect(request.ttftMs, isNull);
+        expect(request.latencyMs, isNotNull);
+      }
+      expect(transcription.averageTokensPerSecond, 500);
+      expect(transcription.aggregateTokensPerSecond, 0);
+      expect(
+        transcription.outputTokensPerSecond,
+        closeTo(
+          10 *
+              Duration.microsecondsPerSecond /
+              transcription.elapsed.inMicroseconds,
+          0.001,
+        ),
+      );
+      expect(uploads, hasLength(2));
+      for (final (path, authorization, body) in uploads) {
+        expect(path, '/proxy/v1/audio/transcriptions');
+        expect(authorization, 'Bearer test-key');
+        expect(body, contains('name="model"\r\n\r\norg/transcribe'));
+        expect(body, contains('name="prompt"\r\n\r\nTranscribe the clip'));
+        expect(body, contains('name="file"; filename="sample.WAV"'));
+        expect(body, contains(latin1.decode(bytes)));
+        expect(body, isNot(contains('max_tokens')));
+      }
+
+      transcriptionDecodeUs = null;
+      final withoutTiming = await runBatch();
+      expect(withoutTiming.outputTokensPerSecond, isNotNull);
+      expect(withoutTiming.averageTokensPerSecond, 0);
+
+      reportsTranscriptionTokens = false;
+      final durationOnly = await runBatch();
+      expect(durationOnly.outputTokensPerSecond, isNull);
+      expect(
+        durationOnly.requests.every((r) => r.reportedOutputTokens == null),
+        isTrue,
+      );
+
+      controller
+        ..setMode(BenchmarkMode.text)
+        ..setAudioInput(null);
+      expect(container.read(provider).sentMode, BenchmarkMode.transcriptions);
+      expect(container.read(provider).sentAudioName, 'sample.WAV');
+      expect(container.read(provider).resultPrompt, 'Transcribe the clip');
+    });
+  });
+
   testWidgets('a big batch publishes every reply in full', (tester) async {
     // Big enough for the throttled flush path; under macOS's 128-connection
     // listen backlog, which a single local test server can't exceed.

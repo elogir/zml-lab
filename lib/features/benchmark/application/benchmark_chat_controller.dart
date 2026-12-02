@@ -96,7 +96,7 @@ class BenchmarkChatController extends _$BenchmarkChatController {
     });
     return BenchmarkChat(
       turns: [
-        ChatTurn(fromUser: true, text: run.prompt),
+        ChatTurn(fromUser: true, text: run.resultPrompt),
         _seedTurn(request),
       ],
     );

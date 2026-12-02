@@ -264,10 +264,16 @@ class _Row extends ConsumerWidget {
       SavedSortKey.model =>
         e.model.isEmpty ? text('—', faint) : text(modelLabel(e.model), mono),
       SavedSortKey.concurrency => text('${e.concurrency}', mono),
-      SavedSortKey.throughput => text(
-        e.throughput.toStringAsFixed(1),
-        mono.copyWith(color: c.statusRunning, fontWeight: FontWeight.w600),
-      ),
+      SavedSortKey.throughput =>
+        e is ChatEntry && !e.benchmark.mode.streamsText
+            ? text('—', faint)
+            : text(
+                e.throughput.toStringAsFixed(1),
+                mono.copyWith(
+                  color: c.statusRunning,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
       SavedSortKey.ttft => switch (e.ttftMs) {
         final ms? => text('${ms.round()} ms', mono),
         null => text('—', faint),

@@ -28,6 +28,8 @@ class SavedBenchmarks extends Table {
   /// column existed fall back to the endpoint's host part.
   TextColumn get machineName => text().nullable()();
   TextColumn get prompt => text()();
+  TextColumn get audioName => text().nullable()();
+  TextColumn get requestMode => text().nullable()();
 
   /// The run's request settings. Nullable: rows saved before they were
   /// tracked (and, for the last two, runs that left them to the server).

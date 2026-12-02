@@ -1,3 +1,5 @@
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -59,6 +61,7 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
   late final TextEditingController _temperature;
   late final TextEditingController _model;
   _BenchView _view = _BenchView.grid;
+  bool _pickingAudio = false;
 
   @override
   void initState() {
@@ -67,7 +70,7 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
     // defaults, so the settings the user last set are restored when they come
     // back to the tab. Edits are written straight back below.
     final run = ref.read(benchmarkControllerProvider(widget.jobId));
-    _prompt = TextEditingController(text: run.prompt);
+    _prompt = TextEditingController(text: run.inputPrompt);
     _batch = TextEditingController(text: '${run.batchSize}');
     _maxTokens = TextEditingController(text: run.maxTokens?.toString() ?? '');
     _temperature = TextEditingController(
@@ -113,8 +116,10 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
 
   Future<void> _send() async {
     final target = widget.target;
-    final batch = ref.read(benchmarkControllerProvider(widget.jobId)).batchSize;
-    if (!target.selfHosted && batch > _confirmAbove) {
+    final run = ref.read(benchmarkControllerProvider(widget.jobId));
+    final batch = run.batchSize;
+    final canSend = !run.mode.usesAudio || run.audioInput != null;
+    if (canSend && !target.selfHosted && batch > _confirmAbove) {
       final ok = await showConfirmDialog(
         context,
         title: 'Send $batch requests?',
@@ -126,6 +131,41 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
       if (!ok || !mounted) return;
     }
     await _controller.start(endpoint: target);
+  }
+
+  void _setMode(BenchmarkMode mode) {
+    if (ref.read(benchmarkControllerProvider(widget.jobId)).mode == mode) {
+      return;
+    }
+    _controller.setMode(mode);
+    _prompt.text = ref
+        .read(benchmarkControllerProvider(widget.jobId))
+        .inputPrompt;
+  }
+
+  Future<void> _pickAudio() async {
+    setState(() => _pickingAudio = true);
+    try {
+      final file = await openFile(
+        acceptedTypeGroups: [
+          XTypeGroup(
+            label: 'Audio',
+            extensions: BenchmarkAudioInput.extensions.toList(),
+          ),
+        ],
+        confirmButtonText: 'Choose audio',
+      );
+      if (!mounted || file == null) return;
+      _controller.setAudioInput(
+        BenchmarkAudioInput(path: file.path, name: file.name),
+      );
+    } on Exception catch (e) {
+      if (mounted) {
+        _controller.reportStartError('Could not open the audio picker. $e');
+      }
+    } finally {
+      if (mounted) setState(() => _pickingAudio = false);
+    }
   }
 
   void _saveBenchmark() {
@@ -148,7 +188,9 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
     if (!mounted) return;
     // The editor writes through to run state; mirror it back into the inline
     // field so the two stay in sync once the popup closes.
-    final prompt = ref.read(benchmarkControllerProvider(widget.jobId)).prompt;
+    final prompt = ref
+        .read(benchmarkControllerProvider(widget.jobId))
+        .inputPrompt;
     if (_prompt.text != prompt) _prompt.text = prompt;
   }
 
@@ -172,6 +214,50 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (!kIsWeb) ...[
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: SegmentedControl<BenchmarkMode>(
+              value: run.mode,
+              onChanged: _setMode,
+              options: [
+                for (final mode in BenchmarkMode.values)
+                  SegmentOption(value: mode, label: mode.label),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        if (run.mode.usesAudio) ...[
+          Row(
+            children: [
+              AppButton(
+                label: 'Choose audio',
+                icon: AppIcons.upload,
+                onPressed: _pickingAudio ? null : _pickAudio,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              if (run.audioInput case final audio?) ...[
+                Expanded(
+                  child: Text(
+                    audio.name,
+                    style: context.text.monoSmall,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Semantics(
+                  label: 'Remove audio',
+                  child: AppIconButton(
+                    icon: AppIcons.close,
+                    onPressed: () => _controller.setAudioInput(null),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
         _Controls(
           prompt: _prompt,
           batch: _batch,
@@ -180,6 +266,7 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
           model: _model,
           serverModels: run.serverModels,
           loadModels: _loadModels,
+          mode: run.mode,
           ignoreEos: run.ignoreEos,
           onIgnoreEosChanged: _controller.setIgnoreEos,
           running: run.isRunning,
@@ -206,7 +293,9 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
         // Truncation callout — some replies were cut off by a token limit
         // rather than finishing, so the numbers describe clipped responses.
         // Not when ignoring EOS: hitting the cap is the point then.
-        if (!run.isRunning && !run.ignoreEos && run.truncatedCount > 0) ...[
+        if (!run.isRunning &&
+            !run.resultOptions.ignoreEos &&
+            run.truncatedCount > 0) ...[
           const SizedBox(height: AppSpacing.sm),
           _Notice(_truncationMessage(run)),
         ],
@@ -214,7 +303,7 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
         Expanded(
           child: run.requests.isEmpty
               ? _EmptyState(endpoint: widget.endpoint)
-              : _view == _BenchView.charts
+              : run.sentMode.streamsText && _view == _BenchView.charts
               ? BenchmarkCharts(samples: run.samples, live: run.isRunning)
               : _Grid(run: run, jobId: widget.jobId, target: widget.target),
         ),
@@ -224,6 +313,7 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
           const SizedBox(height: AppSpacing.md),
           _FooterBar(
             view: _view,
+            showCharts: run.sentMode.streamsText,
             onView: (v) => setState(() => _view = v),
             onSave: run.isRunning ? null : _saveBenchmark,
             onClear: run.isRunning ? null : _controller.clear,
@@ -233,16 +323,23 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
     );
     // A short window can't fit the controls, stats and a usable grid: below
     // a minimum the whole view scrolls instead of overflowing.
+    final hasAudio =
+        run.mode.usesAudio ||
+        (run.requests.isNotEmpty && run.sentMode.usesAudio);
     return LayoutBuilder(
-      builder: (context, constraints) => constraints.maxHeight >= _minHeight
-          ? content
-          : SingleChildScrollView(
-              child: SizedBox(height: _minHeight, child: content),
-            ),
+      builder: (context, constraints) {
+        final minHeight = hasAudio ? _audioMinHeight : _minHeight;
+        return constraints.maxHeight >= minHeight
+            ? content
+            : SingleChildScrollView(
+                child: SizedBox(height: minHeight, child: content),
+              );
+      },
     );
   }
 
   static const _minHeight = 560.0;
+  static const _audioMinHeight = 680.0;
 }
 
 class _Controls extends StatelessWidget {
@@ -254,6 +351,7 @@ class _Controls extends StatelessWidget {
     required this.model,
     required this.serverModels,
     required this.loadModels,
+    required this.mode,
     required this.ignoreEos,
     required this.onIgnoreEosChanged,
     required this.running,
@@ -276,6 +374,7 @@ class _Controls extends StatelessWidget {
   /// What the server's `/models` listed (null = not asked yet).
   final List<String>? serverModels;
   final Future<List<String>> Function() loadModels;
+  final BenchmarkMode mode;
   final bool ignoreEos;
   final ValueChanged<bool> onIgnoreEosChanged;
   final bool running;
@@ -293,6 +392,9 @@ class _Controls extends StatelessWidget {
     final promptField = AppTextField(
       controller: prompt,
       prefix: '>',
+      placeholder: mode == BenchmarkMode.transcriptions
+          ? 'Optional prompt'
+          : null,
       mono: true,
       onChanged: onPromptChanged,
       suffix: AppIconButton(
@@ -336,18 +438,18 @@ class _Controls extends StatelessWidget {
             ),
             2,
           ),
-          const SizedBox(width: AppSpacing.md),
-          // Empty = no cap: the server generates until EOS or its max
-          // seqlen.
-          number(
-            SettingField(
-              label: 'Max tokens',
-              placeholder: '∞',
-              controller: maxTokens,
-              onChanged: onMaxTokensChanged,
+          if (mode.streamsText) ...[
+            const SizedBox(width: AppSpacing.md),
+            number(
+              SettingField(
+                label: 'Max tokens',
+                placeholder: '∞',
+                controller: maxTokens,
+                onChanged: onMaxTokensChanged,
+              ),
+              2,
             ),
-            2,
-          ),
+          ],
           const SizedBox(width: AppSpacing.md),
           // Empty = the server's default temperature.
           number(
@@ -402,8 +504,10 @@ class _Controls extends StatelessWidget {
                   ? CrossAxisAlignment.stretch
                   : CrossAxisAlignment.center,
               children: [
-                ignoreEosToggle,
-                const SizedBox(width: AppSpacing.md),
+                if (mode.streamsText) ...[
+                  ignoreEosToggle,
+                  const SizedBox(width: AppSpacing.md),
+                ],
                 sendButton(stretch: stretch),
               ],
             ),
@@ -463,12 +567,13 @@ class _Controls extends StatelessWidget {
                       visible: false,
                       child: AppTextField(mono: true),
                     ),
-                    Positioned(
-                      top: 0,
-                      bottom: 0,
-                      left: 0,
-                      child: Center(child: ignoreEosToggle),
-                    ),
+                    if (mode.streamsText)
+                      Positioned(
+                        top: 0,
+                        bottom: 0,
+                        left: 0,
+                        child: Center(child: ignoreEosToggle),
+                      ),
                     // …Send at the right, filling it.
                     Positioned(
                       top: 0,
@@ -505,11 +610,12 @@ class _Controls extends StatelessWidget {
 /// configured max-tokens cap or the server's max sequence length.
 String _truncationMessage(BenchmarkRun run) {
   final total = run.requests.length;
-  return run.maxTokens == null
+  final cap = run.resultOptions.maxTokens;
+  return cap == null
       ? '${run.truncatedCount} of $total responses stopped at the '
             'server\'s max sequence length before finishing.'
       : '${run.truncatedCount} of $total responses hit the '
-            '${run.maxTokens}-token cap before finishing.';
+            '$cap-token cap before finishing.';
 }
 
 /// A callout above the results: a warning (replies cut off), or an [error]
@@ -564,6 +670,10 @@ class _AggregateBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final mode = run.requests.isEmpty ? run.mode : run.sentMode;
+    final latency = mode.usesAudio
+        ? medianSuccessfulLatencyMs(run.requests)
+        : null;
     return AppPanel(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.lg,
@@ -576,22 +686,34 @@ class _AggregateBar extends StatelessWidget {
           Expanded(
             child: StatGrid(
               children: [
-                _Stat(
-                  label: 'AGGREGATE',
-                  value: run.aggregateTokensPerSecond.toStringAsFixed(1),
-                  unit: 'tok/s',
-                  // Green only while the reading is still live (all requests at full
-                  // concurrency). Once it freezes at the first completion it turns
-                  // neutral, signalling a locked-in result rather than a live number.
-                  valueColor: run.isRunning && !run.aggregateFrozen
-                      ? c.statusRunning
-                      : null,
-                ),
-                _Stat(
-                  label: 'AVG / REQ',
-                  value: run.averageTokensPerSecond.toStringAsFixed(1),
-                  unit: 'tok/s',
-                ),
+                if (mode.usesAudio)
+                  _Stat(
+                    label: 'OUTPUT RATE',
+                    value: run.outputTokensPerSecond?.toStringAsFixed(1) ?? '—',
+                    unit: 'tok/s',
+                  ),
+                if (mode.streamsText) ...[
+                  _Stat(
+                    label: 'AGGREGATE',
+                    value: run.aggregateTokensPerSecond.toStringAsFixed(1),
+                    unit: 'tok/s',
+                    valueColor: run.isRunning && !run.aggregateFrozen
+                        ? c.statusRunning
+                        : null,
+                  ),
+                  _Stat(
+                    label: 'AVG / REQ',
+                    value: run.averageTokensPerSecond.toStringAsFixed(1),
+                    unit: 'tok/s',
+                  ),
+                ] else
+                  _Stat(
+                    label: 'DECODE / REQ',
+                    value: run.averageTokensPerSecond > 0
+                        ? run.averageTokensPerSecond.toStringAsFixed(1)
+                        : '—',
+                    unit: 'tok/s',
+                  ),
                 _Stat(
                   label: 'COMPLETED',
                   value: '${run.completed}',
@@ -601,11 +723,27 @@ class _AggregateBar extends StatelessWidget {
                   unit:
                       '/${run.requests.isEmpty ? run.batchSize : run.requests.length}',
                 ),
-                _Stat(
-                  label: 'MEDIAN TTFT',
-                  value: '${run.medianTtftMs}',
-                  unit: 'ms',
-                ),
+                if (mode.streamsText)
+                  _Stat(
+                    label: 'MEDIAN TTFT',
+                    value: '${run.medianTtftMs}',
+                    unit: 'ms',
+                  ),
+                if (mode.usesAudio) ...[
+                  _Stat(
+                    label: 'MEDIAN LATENCY',
+                    value: latency?.toString() ?? '—',
+                    unit: 'ms',
+                  ),
+                  _Stat(
+                    label: 'THROUGHPUT',
+                    value: completedRequestsPerSecond(
+                      successfulRequests(run.requests),
+                      run.elapsed,
+                    ).toStringAsFixed(2),
+                    unit: 'req/s',
+                  ),
+                ],
                 _Stat(
                   label: 'ELAPSED',
                   value: (run.elapsed.inMilliseconds / 1000).toStringAsFixed(1),
@@ -616,7 +754,7 @@ class _AggregateBar extends StatelessWidget {
           ),
           if (run.isRunning) ...[
             const SizedBox(width: AppSpacing.lg),
-            _StreamingPill(),
+            _StreamingPill(label: mode.streamsText ? 'streaming' : 'running'),
           ] else if (copyText != null) ...[
             const SizedBox(width: AppSpacing.lg),
             CopyButton(text: copyText!, label: 'Copy results'),
@@ -633,12 +771,14 @@ class _AggregateBar extends StatelessWidget {
 class _FooterBar extends StatelessWidget {
   const _FooterBar({
     required this.view,
+    required this.showCharts,
     required this.onView,
     this.onSave,
     this.onClear,
   });
 
   final _BenchView view;
+  final bool showCharts;
   final ValueChanged<_BenchView> onView;
 
   /// Null while the batch is still in flight — a run is saved once it settles.
@@ -651,22 +791,23 @@ class _FooterBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        SegmentedControl<_BenchView>(
-          value: view,
-          onChanged: onView,
-          options: const [
-            SegmentOption(
-              value: _BenchView.grid,
-              label: 'Grid',
-              icon: AppIcons.grid,
-            ),
-            SegmentOption(
-              value: _BenchView.charts,
-              label: 'Charts',
-              icon: AppIcons.chart,
-            ),
-          ],
-        ),
+        if (showCharts)
+          SegmentedControl<_BenchView>(
+            value: view,
+            onChanged: onView,
+            options: const [
+              SegmentOption(
+                value: _BenchView.grid,
+                label: 'Grid',
+                icon: AppIcons.grid,
+              ),
+              SegmentOption(
+                value: _BenchView.charts,
+                label: 'Charts',
+                icon: AppIcons.chart,
+              ),
+            ],
+          ),
         const Spacer(),
         // Ghost, and left of Save: discarding the run is the secondary action
         // next to keeping it.
@@ -729,6 +870,10 @@ class _Stat extends StatelessWidget {
 }
 
 class _StreamingPill extends StatelessWidget {
+  const _StreamingPill({required this.label});
+
+  final String label;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -744,7 +889,7 @@ class _StreamingPill extends StatelessWidget {
         ),
         const SizedBox(width: 6),
         Text(
-          'streaming',
+          label,
           style: context.text.small.copyWith(color: c.statusStarting),
         ),
       ],
@@ -791,6 +936,7 @@ class _Grid extends StatelessWidget {
               index: request.index,
               child: BenchmarkRequestCard(
                 request: request,
+                mode: run.sentMode,
                 onExpand: () =>
                     showBenchmarkFocus(context, jobId, request.index, target),
               ),

@@ -5,6 +5,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../core/database/database.dart';
 import '../core/database/database_provider.dart';
+import '../core/execution/benchmark_audio.dart';
 import '../models/saved_benchmark.dart';
 import 'mappers.dart';
 
@@ -41,6 +42,8 @@ class DriftSavedBenchmarkRepository implements SavedBenchmarkRepository {
           endpoint: b.endpoint,
           machineName: Value(b.machineName),
           prompt: b.prompt,
+          audioName: Value(b.audioName),
+          requestMode: Value(b.mode == BenchmarkMode.text ? null : b.mode.name),
           model: Value(b.model),
           modelAlias: Value(b.modelAlias),
           hardware: Value(b.hardware),

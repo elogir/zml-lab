@@ -20,6 +20,7 @@ class ChatEndpoint {
   final bool selfHosted;
 
   Uri get chatCompletions => _under('chat/completions');
+  Uri get audioTranscriptions => _under('audio/transcriptions');
   Uri get models => _under('models');
 
   Uri _under(String path) {
