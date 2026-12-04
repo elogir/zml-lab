@@ -37,6 +37,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late final TextEditingController _perfDuration;
   late final TextEditingController _perfConcurrency;
   late final TextEditingController _perfMaxTokens;
+  late final TextEditingController _perfReasoning;
   late final TextEditingController _perfModel;
 
   SettingsController get _controller =>
@@ -69,6 +70,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _perfMaxTokens = TextEditingController(
       text: s.perfParams.maxCompletionTokens?.toString() ?? '',
     );
+    _perfReasoning = TextEditingController(text: s.perfParams.reasoningEffort);
     _perfModel = TextEditingController(text: s.perfParams.model);
   }
 
@@ -85,6 +87,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _perfDuration.dispose();
     _perfConcurrency.dispose();
     _perfMaxTokens.dispose();
+    _perfReasoning.dispose();
     _perfModel.dispose();
     super.dispose();
   }
@@ -120,6 +123,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _perfDuration.text = '${s.perfParams.durationSeconds}';
       _perfConcurrency.text = '${s.perfParams.concurrency}';
       _perfMaxTokens.text = s.perfParams.maxCompletionTokens?.toString() ?? '';
+      _perfReasoning.text = s.perfParams.reasoningEffort;
       _perfModel.text = s.perfParams.model;
     });
   }
@@ -546,6 +550,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         SegmentOption(value: true, label: 'On'),
                         SegmentOption(value: false, label: 'Off'),
                       ],
+                    ),
+                  ),
+                  _SettingRow(
+                    title: 'Reasoning effort',
+                    description:
+                        'Sent as reasoning_effort: a name (none, low, medium, '
+                        'high, …) or, for llmd, a 0–100 budget. Empty = not '
+                        'sent: the server\'s default.',
+                    control: SizedBox(
+                      width: 120,
+                      child: AppTextField(
+                        controller: _perfReasoning,
+                        mono: true,
+                        placeholder: 'default',
+                        onChanged: (v) => _patchPerf(
+                          (p) => p.copyWith(reasoningEffort: v.trim()),
+                        ),
+                      ),
                     ),
                   ),
                   _SettingRow(

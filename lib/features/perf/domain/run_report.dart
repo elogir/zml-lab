@@ -43,6 +43,12 @@ PerfReport reportFromRun(
     mode: p['turns'] as String? ?? 'all',
     maxCompletionTokens: (p['max_completion_tokens'] as num?)?.toInt(),
     ignoreEos: p['ignore_eos'] as bool? ?? false,
+    // A name or (llmd's budget) a number; absent or null = not sent.
+    reasoningEffort: switch (p['reasoning_effort']) {
+      final String s => s,
+      final num n => '${n.toInt()}',
+      _ => '',
+    },
     // What the requests sent isn't kept apart from the (editable) model.
     model: runMetaField(meta, 'model.name'),
     warmup: p['warmup'] as bool? ?? true,

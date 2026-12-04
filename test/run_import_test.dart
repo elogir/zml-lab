@@ -48,6 +48,8 @@ const _autoMeta = <String, Object?>{
     'concurrency': 4,
     'max_completion_tokens': 256,
     'ignore_eos': false,
+    // llmd's budget: a number, back as the form's text.
+    'reasoning_effort': 63,
     'prompts': 'long',
     'turns': 'all',
     'warmup': true,
@@ -102,6 +104,7 @@ PerfReport _liveReport(String csv, List<(int, List<ChipReading>)> samples) {
     params: const PerfParams(
       concurrency: 4,
       maxCompletionTokens: 256,
+      reasoningEffort: '63',
       model: 'Qwen/Qwen3-8B',
     ),
     totalSeconds: acc.totalSeconds,

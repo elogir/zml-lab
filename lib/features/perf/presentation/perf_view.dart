@@ -55,6 +55,7 @@ class _PerfViewState extends ConsumerState<PerfView> {
   late final TextEditingController _duration;
   late final TextEditingController _concurrency;
   late final TextEditingController _maxTokens;
+  late final TextEditingController _reasoning;
   late final TextEditingController _model;
   String? _preflightProblem;
   String? _exportedTo;
@@ -78,6 +79,7 @@ class _PerfViewState extends ConsumerState<PerfView> {
     _maxTokens = TextEditingController(
       text: run.params.maxCompletionTokens?.toString() ?? '',
     );
+    _reasoning = TextEditingController(text: run.params.reasoningEffort);
     _model = TextEditingController(text: run.params.model);
     // The dataset has its own card (with a download); this is the rest.
     _preflightProblem = _controller.libraryProblem();
@@ -104,6 +106,7 @@ class _PerfViewState extends ConsumerState<PerfView> {
     _duration.dispose();
     _concurrency.dispose();
     _maxTokens.dispose();
+    _reasoning.dispose();
     _model.dispose();
     super.dispose();
   }
@@ -179,6 +182,7 @@ class _PerfViewState extends ConsumerState<PerfView> {
             duration: _duration,
             concurrency: _concurrency,
             maxTokens: _maxTokens,
+            reasoning: _reasoning,
             model: _model,
             loadModels: () async {
               await _controller.detectModels(
@@ -309,6 +313,7 @@ class _Controls extends StatelessWidget {
     required this.duration,
     required this.concurrency,
     required this.maxTokens,
+    required this.reasoning,
     required this.model,
     required this.loadModels,
     required this.fullscreen,
@@ -322,6 +327,7 @@ class _Controls extends StatelessWidget {
   final TextEditingController duration;
   final TextEditingController concurrency;
   final TextEditingController maxTokens;
+  final TextEditingController reasoning;
   final TextEditingController model;
 
   /// The target's `/v1/models`, for the Model field's ▾.
@@ -381,6 +387,26 @@ class _Controls extends StatelessWidget {
       onChanged: (v) =>
           onPatch((p) => p.copyWith(maxCompletionTokens: positive(v))),
     );
+    // Sent as reasoning_effort: a name, or (llmd) a 0–100 budget. Empty =
+    // not sent, the server's default. Shared with the Settings default.
+    final reasoningField = SettingField(
+      label: 'Reasoning',
+      controller: reasoning,
+      placeholder: 'default',
+      presets: const [
+        'none',
+        'minimal',
+        'low',
+        'medium',
+        'high',
+        'xhigh',
+        'max',
+      ],
+      onChanged: (v) => onPatch((p) => p.copyWith(reasoningEffort: v.trim())),
+    );
+    // Wider than the numbers in every layout: a name like "minimal" (or the
+    // "default" placeholder) fits beside the ▾.
+    final reasoningBox = SizedBox(width: 140, child: reasoningField);
     // Segmented choices at a field's height, as wide as their labels.
     Widget choice<T>(
       String label,
@@ -500,6 +526,8 @@ class _Controls extends StatelessWidget {
               gap,
               number(maxTokensField),
               gap,
+              reasoningBox,
+              gap,
               prompts,
               gap,
               turns,
@@ -521,16 +549,25 @@ class _Controls extends StatelessWidget {
             children: [
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
-                children: [...numbers, gap, prompts, gap, turns],
+                children: [
+                  ...numbers,
+                  gap,
+                  reasoningBox,
+                  gap,
+                  prompts,
+                  gap,
+                  turns,
+                ],
               ),
               const SizedBox(height: AppSpacing.sm),
               modelAndActions(withWarmup: true),
             ],
           );
         }
-        // Narrow (terminal open): the choices and the warm-up toggle get a
-        // line of their own so the model field keeps some room — narrower
-        // still, the model gets a whole line, the run controls one under it.
+        // Narrow (terminal open): reasoning, the choices and the warm-up
+        // toggle get a line of their own so the model field keeps some room
+        // — narrower still, the model gets a whole line, the run controls
+        // one under it.
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -541,6 +578,7 @@ class _Controls extends StatelessWidget {
               runSpacing: AppSpacing.sm,
               crossAxisAlignment: WrapCrossAlignment.end,
               children: [
+                reasoningBox,
                 prompts,
                 turns,
                 FieldHeight(child: toggles),
@@ -601,11 +639,13 @@ class _Controls extends StatelessWidget {
   // model name, not just its first letters.
 
   /// From this width everything fits on one line.
-  static const _oneLineWidth = 1260.0;
+  static const _oneLineWidth = 1412.0;
 
   /// Below this the run controls get their own line (and below
   /// [_twoLineWidth], the choices too).
-  static const _twoLineWidth = 650.0;
+  /// The numbers, reasoning and the choices share the first line from here,
+  /// with the numbers still ~110 px each.
+  static const _twoLineWidth = 760.0;
 
   /// Below this the model field gets a line to itself, the run controls
   /// one under it: beside them it would be too cramped for a model name.

@@ -140,6 +140,8 @@ class _Headline extends StatelessWidget {
       if (r.params.maxCompletionTokens != null)
         'max ${r.params.maxCompletionTokens} tok',
       if (r.params.ignoreEos) 'ignore EOS',
+      if (r.params.reasoningEffort.isNotEmpty)
+        'reasoning ${r.params.reasoningEffort}',
     ].join('  ·  ');
     return AppPanel(
       color: c.surfaceMuted,

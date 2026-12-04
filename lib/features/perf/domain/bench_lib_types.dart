@@ -9,6 +9,7 @@ class BenchLibConfig {
     this.durationSeconds = 0,
     this.maxCompletionTokens,
     this.ignoreEos = false,
+    this.reasoningEffort = '',
     this.mode = 'all',
     this.sequenceType = 'long',
     this.warmup = false,
@@ -31,6 +32,10 @@ class BenchLibConfig {
   /// Generate past EOS up to [maxCompletionTokens] (sends `ignore_eos`: an
   /// OpenAI-spec extension llmd, vLLM and SGLang support).
   final bool ignoreEos;
+
+  /// Sent as `reasoning_effort` (a whole number as a JSON number: llmd's
+  /// budget). Empty = not sent.
+  final String reasoningEffort;
   final String mode;
   final String sequenceType;
 
@@ -47,6 +52,8 @@ class BenchLibConfig {
     'duration_s': durationSeconds,
     'max_completion_tokens': ?maxCompletionTokens,
     if (ignoreEos) 'ignore_eos': true,
+    if (reasoningEffort.trim().isNotEmpty)
+      'reasoning_effort': reasoningEffort.trim(),
     'mode': mode,
     'sequence_type': sequenceType,
     if (warmup) 'warmup': true,

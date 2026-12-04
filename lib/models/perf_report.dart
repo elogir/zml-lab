@@ -217,6 +217,7 @@ class PerfParams {
     this.mode = 'all',
     this.maxCompletionTokens,
     this.ignoreEos = false,
+    this.reasoningEffort = '',
     this.model = '',
     this.warmup = true,
   });
@@ -238,6 +239,19 @@ class PerfParams {
   /// so runs compare like for like (`ignore_eos`, llmd/vLLM/SGLang).
   final bool ignoreEos;
 
+  /// Sent as `reasoning_effort`: a name ("low", "high", …) or, for llmd, a
+  /// 0–100 budget. Empty = not sent: the server's default.
+  final String reasoningEffort;
+
+  /// [reasoningEffort] as the requests carry it (and the run file records
+  /// it): null when not sent, a number when it's a whole number, else the
+  /// name.
+  Object? get reasoningEffortJson {
+    final e = reasoningEffort.trim();
+    if (e.isEmpty) return null;
+    return int.tryParse(e, radix: 10) ?? e;
+  }
+
   /// Model name sent in requests (vLLM requires the real one; llmd ignores it).
   final String model;
 
@@ -253,6 +267,7 @@ class PerfParams {
     String? mode,
     Object? maxCompletionTokens = _unset,
     bool? ignoreEos,
+    String? reasoningEffort,
     String? model,
     bool? warmup,
   }) => PerfParams(
@@ -264,6 +279,7 @@ class PerfParams {
         ? this.maxCompletionTokens
         : maxCompletionTokens as int?,
     ignoreEos: ignoreEos ?? this.ignoreEos,
+    reasoningEffort: reasoningEffort ?? this.reasoningEffort,
     model: model ?? this.model,
     warmup: warmup ?? this.warmup,
   );
@@ -275,6 +291,7 @@ class PerfParams {
     'm': mode,
     if (maxCompletionTokens != null) 'mt': maxCompletionTokens,
     if (ignoreEos) 'ie': true,
+    if (reasoningEffort.isNotEmpty) 're': reasoningEffort,
     'model': model,
     'w': warmup,
   };
@@ -286,6 +303,7 @@ class PerfParams {
     mode: m['m'] as String? ?? 'all',
     maxCompletionTokens: (m['mt'] as num?)?.toInt(),
     ignoreEos: m['ie'] as bool? ?? false,
+    reasoningEffort: m['re'] as String? ?? '',
     model: m['model'] as String? ?? '',
     warmup: m['w'] as bool? ?? true,
   );
@@ -299,6 +317,7 @@ class PerfParams {
       other.mode == mode &&
       other.maxCompletionTokens == maxCompletionTokens &&
       other.ignoreEos == ignoreEos &&
+      other.reasoningEffort == reasoningEffort &&
       other.model == model &&
       other.warmup == warmup;
 
@@ -310,6 +329,7 @@ class PerfParams {
     mode,
     maxCompletionTokens,
     ignoreEos,
+    reasoningEffort,
     model,
     warmup,
   );

@@ -27,7 +27,7 @@ Future<HttpServer> _fakeServer({
 }) async {
   // Says it's llmd, as llmd does: the benchmarker detects the kind from it.
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0)
-    ..serverHeader = 'zml/httpd';
+    ..serverHeader = 'zml/llmd';
   server.listen((req) async {
     final body = await utf8.decoder.bind(req).join();
     if (req.uri.path == '/v1/models') {
@@ -157,6 +157,8 @@ void main() {
       // Ignore EOS off: not sent at all (hosted APIs reject unknown fields).
       expect(bodies, isNotEmpty);
       expect(bodies.any((b) => b.containsKey('ignore_eos')), isFalse);
+      // No reasoning effort: not sent either, the server's default.
+      expect(bodies.any((b) => b.containsKey('reasoning_effort')), isFalse);
       expect(logs, contains('Number of conversations: $conversations'));
       expect(logs, contains('Starting 4 workers'));
 
@@ -300,6 +302,7 @@ void main() {
             concurrency: 4,
             maxCompletionTokens: 32,
             ignoreEos: true,
+            reasoningEffort: 'high',
             warmup: false,
           ),
         );
@@ -323,10 +326,12 @@ void main() {
       expect(report.tokensPerSecond, greaterThan(0));
       expect(report.cancelled, isFalse);
       expect(run.chips, isTrue);
-      // Ignore EOS reached the server on every request, with the cap.
+      // Ignore EOS and the reasoning effort reached the server on every
+      // request, with the cap.
       expect(bodies, hasLength(24));
       for (final b in bodies) {
         expect(b['ignore_eos'], isTrue);
+        expect(b['reasoning_effort'], 'high');
         expect(b['max_completion_tokens'], 32);
         // The server's lone model, though the field was empty…
         expect(b['model'], 'Qwen/Qwen3-8B');
@@ -376,6 +381,7 @@ void main() {
       });
       expect((meta['params'] as Map)['concurrency'], 4);
       expect((meta['params'] as Map)['ignore_eos'], isTrue);
+      expect((meta['params'] as Map)['reasoning_effort'], 'high');
       expect(meta['model'], {'name': 'Qwen/Qwen3-8B'});
       // The benchmarker's detection, recorded as data.
       expect((meta['server'] as Map)['kind'], 'zml');

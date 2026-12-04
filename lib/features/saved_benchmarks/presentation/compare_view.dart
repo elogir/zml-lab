@@ -116,6 +116,13 @@ List<_Fact> _facts(SavedKind kind) => switch (kind) {
       'Ignore EOS',
       (e) => _yesNo((e as PerfEntry).report.params.ignoreEos),
     ),
+    _Fact(
+      'Reasoning effort',
+      (e) => switch ((e as PerfEntry).report.params.reasoningEffort) {
+        '' => 'default',
+        final effort => effort,
+      },
+    ),
     _Fact('Warm-up', (e) => _yesNo((e as PerfEntry).report.params.warmup)),
     _Fact(
       'Run',

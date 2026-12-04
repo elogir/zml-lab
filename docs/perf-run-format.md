@@ -144,6 +144,8 @@ load every line with one column list. ZML-Lab fills in what it can detect. The r
     "concurrency": 16,
     "max_completion_tokens": 256,            // null = no cap (the server stops at EOS)
     "ignore_eos": false,                     // true: every reply runs to max_completion_tokens
+    "reasoning_effort": null,                // as sent: a name ("low", "high", …) or a number
+                                             // (llmd's 0–100 budget); null or absent = not sent
     "prompts": "long",                       // long | short (capped at 512 chars)
     "turns": "all",                          // all | first
     "warmup": true                           // warmed up first (prefill, decode,

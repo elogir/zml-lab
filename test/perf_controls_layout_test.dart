@@ -12,7 +12,7 @@ import 'package:zml_lab/features/perf/presentation/perf_view.dart';
 void main() {
   // From the narrowest the terminal split allows to a full window. Not right
   // at the breakpoints: the test font is much wider than Inter, so a width
-  // that fits one line in the app (≥ 1260) overflows here until ~1450.
+  // that fits one line in the app (≥ 1412) still overflows here.
   for (final width in [340.0, 520.0, 900.0, 1600.0]) {
     testWidgets('perf controls line up at ${width.toInt()}', (tester) async {
       tester.view.physicalSize = Size(width, 800);
@@ -72,13 +72,22 @@ void main() {
       final duration = labelled('Duration (s)');
       final concurrency = labelled('Concurrency');
       final maxTokens = labelled('Max tokens');
+      final reasoning = labelled('Reasoning');
       final model = labelled('Model');
       final prompts = choice('Prompts');
       final turns = choice('Turns');
       final run = rect(find.widgetWithText(AppButton, 'Run benchmark').last);
 
       // Every control is a field's height, and a row's controls share a top.
-      for (final r in [concurrency, maxTokens, prompts, turns, run, model]) {
+      for (final r in [
+        concurrency,
+        maxTokens,
+        reasoning,
+        prompts,
+        turns,
+        run,
+        model,
+      ]) {
         expect(r.height, closeTo(duration.height, 0.01));
       }
       expect(concurrency.top, closeTo(duration.top, 0.01));
@@ -92,22 +101,32 @@ void main() {
         expect(run.top, greaterThan(model.bottom));
         expect(model.width, closeTo(width, 1));
       }
-      if (width >= 1260) {
+      // Reasoning is wider than the numbers (room for a name like "minimal").
+      expect(reasoning.width, closeTo(140, 0.01));
+      if (width >= 1412) {
         // Everything on one line.
-        for (final r in [prompts, turns, model]) {
+        for (final r in [reasoning, prompts, turns, model]) {
           expect(r.top, closeTo(duration.top, 0.01));
         }
-      } else if (width >= 650) {
+      } else if (width >= 760) {
+        // Reasoning with the numbers, the choices after it.
+        expect(reasoning.top, closeTo(duration.top, 0.01));
+        expect(reasoning.left, greaterThan(maxTokens.right));
         expect(prompts.top, closeTo(duration.top, 0.01));
+        expect(prompts.left, greaterThan(reasoning.right));
         expect(model.top, greaterThan(duration.bottom));
       } else {
+        // Reasoning opens the choices' line.
+        expect(reasoning.top, greaterThan(duration.bottom));
+        expect(reasoning.top, closeTo(prompts.top, 0.01));
+        expect(reasoning.left, closeTo(0, 1));
         expect(prompts.top, greaterThan(duration.bottom));
         expect(model.top, greaterThan(prompts.bottom));
       }
       // Duration at the left edge, numbers wide enough for 4 digits, and
       // the fullscreen button closing the row at the right edge.
       expect(duration.left, closeTo(0, 1));
-      expect(duration.width, greaterThanOrEqualTo(width >= 650 ? 100 : 90));
+      expect(duration.width, greaterThanOrEqualTo(width >= 760 ? 100 : 90));
       final fullscreen = rect(
         find
             .byWidgetPredicate(
