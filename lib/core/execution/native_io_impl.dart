@@ -9,7 +9,8 @@ export 'chat_endpoint.dart';
 
 /// One streamed chunk from a chat completion: a text [content] delta, a
 /// [reasoning] (thinking) delta for reasoning models — llmd routes `<think>`
-/// output to `delta.reasoning_content`, separate from content — the server's
+/// output to `delta.reasoning_content`, vLLM to `delta.reasoning`, separate
+/// from content — the server's
 /// running [completionTokens] count (sent each chunk when
 /// `continuous_usage_stats` is on, and already inclusive of reasoning tokens),
 /// and/or the choice's [finishReason] (`stop`, `length`, …) once it ends.
@@ -138,7 +139,7 @@ Stream<ChatToken> _chatEvents(
         final delta = choice['delta'];
         if (delta is Map) {
           content = delta['content'] as String?;
-          reasoning = delta['reasoning_content'] as String?;
+          reasoning = _reasoningText(delta);
         }
         if (choice['finish_reason'] is String) {
           finishReason = choice['finish_reason'] as String;
@@ -163,6 +164,16 @@ Stream<ChatToken> _chatEvents(
   } finally {
     client.close(force: true);
   }
+}
+
+/// A delta's thinking text. Not in the OpenAI schema: llmd and SGLang send
+/// `reasoning_content`, vLLM `reasoning` (its new name for it; OpenRouter's
+/// too). Null when the delta has neither.
+String? _reasoningText(Map<dynamic, dynamic> delta) {
+  for (final key in const ['reasoning_content', 'reasoning']) {
+    if (delta[key] case final String text when text.isNotEmpty) return text;
+  }
+  return null;
 }
 
 /// A short, human-readable message for a network error thrown while talking to

@@ -268,4 +268,52 @@ void main() {
       expect(container.read(provider).sentModel, 'org/b');
     });
   });
+
+  testWidgets('thinking is read from llmd\'s and vLLM\'s field alike', (
+    tester,
+  ) async {
+    final mocked = HttpOverrides.current;
+    HttpOverrides.global = null;
+    addTearDown(() => HttpOverrides.global = mocked);
+
+    await tester.runAsync(() async {
+      // llmd (and SGLang) stream thinking as `reasoning_content`, vLLM as
+      // `reasoning`; the answer follows as content.
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((req) async {
+        await utf8.decoder.bind(req).join();
+        final res = req.response
+          ..headers.contentType = ContentType('text', 'event-stream');
+        for (final delta in [
+          {'role': 'assistant', 'content': ''},
+          {'reasoning_content': 'llmd thinks. '},
+          {'reasoning': 'vLLM thinks.'},
+          {'content': 'Answer.'},
+        ]) {
+          res.write(
+            'data: ${jsonEncode({
+              'choices': [
+                {'delta': delta},
+              ],
+            })}\n\n',
+          );
+        }
+        res.write('data: [DONE]\n\n');
+        await res.close();
+      });
+
+      final tokens = await streamChat(
+        ChatEndpoint.hostPort('127.0.0.1', server.port),
+        [
+          {'role': 'user', 'content': 'hi'},
+        ],
+      ).toList();
+      expect(
+        tokens.map((t) => t.reasoning).nonNulls.join(),
+        'llmd thinks. vLLM thinks.',
+      );
+      expect(tokens.map((t) => t.content).nonNulls.join(), 'Answer.');
+    });
+  });
 }
