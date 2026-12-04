@@ -109,6 +109,7 @@ extension SavedBenchmarkRowMapper on SavedBenchmarkRow {
     maxTokens: maxTokens,
     temperature: temperature,
     ignoreEos: ignoreEos,
+    reasoningEffort: reasoningEffort,
     batchSize: batchSize,
     aggregateTokensPerSecond: aggregateTokensPerSecond,
     completed: completed,

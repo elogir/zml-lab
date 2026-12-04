@@ -70,7 +70,7 @@ final class PerfControllerProvider
   }
 }
 
-String _$perfControllerHash() => r'36a47cbfa6db8e8a69377a8f5d3fb0f357aee0ed';
+String _$perfControllerHash() => r'c632c91fce5662bb0b706ac46bce182e547c1d3a';
 
 /// Runs the bundled Go benchmarker (native/zmlbench, over FFI — see
 /// bench_lib.dart) against a job's endpoint and turns its CSV event stream

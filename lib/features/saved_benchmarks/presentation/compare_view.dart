@@ -143,6 +143,13 @@ List<_Fact> _facts(SavedKind kind) => switch (kind) {
       (e) => '${(e as ChatEntry).benchmark.temperature ?? 'server default'}',
     ),
     _Fact('Ignore EOS', (e) => _yesNo((e as ChatEntry).benchmark.ignoreEos)),
+    _Fact(
+      'Reasoning effort',
+      (e) => switch ((e as ChatEntry).benchmark.reasoningEffort) {
+        '' => 'default',
+        final effort => effort,
+      },
+    ),
     _Fact('Prompt', (e) => (e as ChatEntry).benchmark.prompt),
   ],
 };

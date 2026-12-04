@@ -20,7 +20,7 @@ String _cleanError(Object e) {
 /// Seeded (per job + request) from the clicked benchmark request; each [send]
 /// appends the user's prompt and streams a single reply from
 /// `/v1/chat/completions`, sending the whole conversation as context. Replies
-/// use the benchmark run's max-tokens/temperature settings.
+/// use the benchmark run's max-tokens/temperature/reasoning-effort settings.
 ///
 /// Keep-alive so the conversation (and an in-flight reply) survives closing
 /// and reopening the popup; it resets itself when a new benchmark run
@@ -237,6 +237,7 @@ class BenchmarkChatController extends _$BenchmarkChatController {
           maxTokens: run.maxTokens,
           temperature: run.temperature,
           model: run.sentModel,
+          reasoningEffort: run.reasoningEffort,
         ).listen(
           (tok) {
             final content = tok.content;

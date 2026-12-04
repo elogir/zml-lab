@@ -12,7 +12,8 @@ abstract class ChatTurn with _$ChatTurn {
     required bool fromUser,
     @Default('') String text,
 
-    /// The model's thinking output (`reasoning_content`), shown above the reply.
+    /// The model's thinking output (`reasoning_content`, or vLLM's
+    /// `reasoning`), shown above the reply.
     @Default('') String reasoning,
     @Default(false) bool streaming,
     @Default(0) int tokens,

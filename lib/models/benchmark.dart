@@ -74,8 +74,9 @@ abstract class BenchmarkRequest with _$BenchmarkRequest {
     @Default(BenchmarkRequestStatus.queued) BenchmarkRequestStatus status,
     @Default('') String text,
 
-    /// The model's thinking output (from `reasoning_content`), shown above the
-    /// answer for reasoning models. Empty when the model doesn't emit any.
+    /// The model's thinking output (`reasoning_content`, or vLLM's
+    /// `reasoning`), shown above the answer for reasoning models. Empty when
+    /// the model doesn't emit any.
     @Default('') String reasoning,
     @Default(0) int tokens,
     @Default(0) double tokensPerSecond,
@@ -132,6 +133,10 @@ abstract class BenchmarkRun with _$BenchmarkRun {
     /// Generate past EOS up to [maxTokens] (`ignore_eos`; llmd, vLLM,
     /// SGLang): every reply the same length, for comparable runs.
     @Default(false) bool ignoreEos,
+
+    /// Sent as `reasoning_effort`: a name ("low", "high", …) or, for llmd, a
+    /// 0–100 budget. Empty = not sent: the server's default.
+    @Default('') String reasoningEffort,
 
     /// Bumped each time a new batch is started. Chats opened from a request
     /// key their seed to this, so they reset when the run they came from is

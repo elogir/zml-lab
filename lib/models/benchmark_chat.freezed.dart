@@ -15,7 +15,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ChatTurn {
 
- bool get fromUser; String get text;/// The model's thinking output (`reasoning_content`), shown above the reply.
+ bool get fromUser; String get text;/// The model's thinking output (`reasoning_content`, or vLLM's
+/// `reasoning`), shown above the reply.
  String get reasoning; bool get streaming; int get tokens; double get tokensPerSecond; int? get ttftMs; int? get latencyMs;/// The server's `finish_reason` for the reply, once one arrived.
  String? get finishReason;/// Why the reply failed, when it did — shown in place of the (empty) text.
  String? get error;
@@ -229,7 +230,8 @@ class _ChatTurn extends ChatTurn {
 
 @override final  bool fromUser;
 @override@JsonKey() final  String text;
-/// The model's thinking output (`reasoning_content`), shown above the reply.
+/// The model's thinking output (`reasoning_content`, or vLLM's
+/// `reasoning`), shown above the reply.
 @override@JsonKey() final  String reasoning;
 @override@JsonKey() final  bool streaming;
 @override@JsonKey() final  int tokens;

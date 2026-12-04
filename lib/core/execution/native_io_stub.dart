@@ -19,6 +19,7 @@ Stream<ChatToken> streamChat(
   double? temperature,
   String model = '',
   bool ignoreEos = false,
+  String reasoningEffort = '',
 }) async* {
   // No dart:io on web — benchmarking is native-only.
 }
@@ -46,6 +47,7 @@ Stream<List<ChatBatchDelta>> streamChatBatch(
   double? temperature,
   String model = '',
   bool ignoreEos = false,
+  String reasoningEffort = '',
   Duration interval = const Duration(milliseconds: 50),
 }) {
   final now = DateTime.now().microsecondsSinceEpoch;

@@ -45,6 +45,9 @@ class SavedBenchmarks extends Table {
   IntColumn get maxTokens => integer().nullable()();
   RealColumn get temperature => real().nullable()();
   BoolColumn get ignoreEos => boolean().withDefault(const Constant(false))();
+
+  /// The `reasoning_effort` sent; empty = none.
+  TextColumn get reasoningEffort => text().withDefault(const Constant(''))();
   IntColumn get batchSize => integer()();
   RealColumn get aggregateTokensPerSecond => real()();
   IntColumn get completed => integer()();

@@ -45,6 +45,10 @@ abstract class SavedBenchmark with _$SavedBenchmark {
 
     /// Whether the run ignored EOS (replies ran to the token cap).
     @Default(false) bool ignoreEos,
+
+    /// The `reasoning_effort` sent; empty = none (the server's default, or
+    /// not tracked).
+    @Default('') String reasoningEffort,
     required int batchSize,
     required double aggregateTokensPerSecond,
     required int completed,

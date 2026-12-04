@@ -85,6 +85,9 @@ abstract class AppSettings with _$AppSettings {
     /// Benchmark requests generate past EOS up to the token cap.
     @Default(false) bool benchIgnoreEos,
 
+    /// Sent as `reasoning_effort` with benchmark requests. Empty = not sent.
+    @Default('') String benchReasoningEffort,
+
     /// The text "Copy results" puts on the clipboard, with `{placeholders}`
     /// filled from the run — so each person can match their team's format.
     @Default(defaultResultTemplate) String benchCopyTemplate,

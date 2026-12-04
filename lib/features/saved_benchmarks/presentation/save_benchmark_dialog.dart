@@ -91,6 +91,7 @@ class _SaveDialogState extends ConsumerState<_SaveDialog> {
             maxTokens: run.maxTokens,
             temperature: run.temperature,
             ignoreEos: run.ignoreEos,
+            reasoningEffort: run.reasoningEffort,
             batchSize: run.requests.length,
             aggregateTokensPerSecond: run.aggregateTokensPerSecond,
             completed: run.completed,

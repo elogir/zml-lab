@@ -180,7 +180,7 @@ final class SavedBrowserProvider
   }
 }
 
-String _$savedBrowserHash() => r'ebe53807d7a4c5ebf3dccc50af030304c7f44aea';
+String _$savedBrowserHash() => r'c71f935dc15e0935b6b91dd8b28591b15c90b3b7';
 
 /// The Saved benchmarks tab's filters, sort, view and selection — kept
 /// while you're on other tabs.

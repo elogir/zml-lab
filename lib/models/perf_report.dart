@@ -4,6 +4,7 @@
 /// the time series the app samples live for the charts.
 library;
 
+import '../core/util/reasoning_effort.dart' as reasoning_effort;
 import 'run_meta.dart';
 
 /// One row of the statistics table: a metric summarized over the run.
@@ -246,11 +247,8 @@ class PerfParams {
   /// [reasoningEffort] as the requests carry it (and the run file records
   /// it): null when not sent, a number when it's a whole number, else the
   /// name.
-  Object? get reasoningEffortJson {
-    final e = reasoningEffort.trim();
-    if (e.isEmpty) return null;
-    return int.tryParse(e, radix: 10) ?? e;
-  }
+  Object? get reasoningEffortJson =>
+      reasoning_effort.reasoningEffortJson(reasoningEffort);
 
   /// Model name sent in requests (vLLM requires the real one; llmd ignores it).
   final String model;

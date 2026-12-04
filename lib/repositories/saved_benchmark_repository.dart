@@ -51,6 +51,7 @@ class DriftSavedBenchmarkRepository implements SavedBenchmarkRepository {
           maxTokens: Value(b.maxTokens),
           temperature: Value(b.temperature),
           ignoreEos: Value(b.ignoreEos),
+          reasoningEffort: Value(b.reasoningEffort),
           batchSize: b.batchSize,
           aggregateTokensPerSecond: b.aggregateTokensPerSecond,
           completed: b.completed,

@@ -203,6 +203,55 @@ void main() {
     });
   });
 
+  testWidgets('the reasoning effort rides on every request, when set', (
+    tester,
+  ) async {
+    final mocked = HttpOverrides.current;
+    HttpOverrides.global = null;
+    addTearDown(() => HttpOverrides.global = mocked);
+
+    await tester.runAsync(() async {
+      final bodies = <Map<String, dynamic>>[];
+      final server = await _fakeServer(words: 3, bodies: bodies);
+      addTearDown(() => server.close(force: true));
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final provider = benchmarkControllerProvider('t');
+      final controller = container.read(provider.notifier)
+        ..setBatchSize(3)
+        ..setReasoningEffort(' high ');
+      final endpoint = ChatEndpoint.hostPort('127.0.0.1', server.port);
+
+      Future<void> runBatch() async {
+        await controller.start(endpoint: endpoint);
+        final deadline = DateTime.now().add(const Duration(seconds: 10));
+        while (container.read(provider).isRunning &&
+            DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      }
+
+      // A name, trimmed.
+      await runBatch();
+      expect(bodies, hasLength(3));
+      expect(bodies.every((b) => b['reasoning_effort'] == 'high'), isTrue);
+
+      // A budget (llmd's 0–100) goes out as a number, not a string.
+      bodies.clear();
+      controller.setReasoningEffort('63');
+      await runBatch();
+      expect(bodies, hasLength(3));
+      expect(bodies.every((b) => b['reasoning_effort'] == 63), isTrue);
+
+      // Empty: not sent, the server's default.
+      bodies.clear();
+      controller.setReasoningEffort('');
+      await runBatch();
+      expect(bodies, hasLength(3));
+      expect(bodies.any((b) => b.containsKey('reasoning_effort')), isFalse);
+    });
+  });
+
   testWidgets('an empty Model is resolved from /v1/models, never filled', (
     tester,
   ) async {

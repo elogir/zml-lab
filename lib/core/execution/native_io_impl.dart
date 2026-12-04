@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import '../util/reasoning_effort.dart';
 import 'chat_endpoint.dart';
 
 export 'chat_endpoint.dart';
@@ -32,7 +33,9 @@ typedef ChatToken = ({
 /// An empty [model] sends `zml_model` (llmd ignores the name; vLLM rejects a
 /// request whose model it doesn't serve, so it must be set for those).
 /// [ignoreEos] sends `ignore_eos` — generate past EOS up to [maxTokens]; an
-/// OpenAI-spec extension (llmd, vLLM, SGLang) hosted APIs reject.
+/// OpenAI-spec extension (llmd, vLLM, SGLang) hosted APIs reject. A non-empty
+/// [reasoningEffort] is sent as `reasoning_effort` (see
+/// [reasoningEffortJson]); empty leaves it to the server.
 Stream<ChatToken> streamChat(
   ChatEndpoint endpoint,
   List<Map<String, String>> messages, {
@@ -40,6 +43,7 @@ Stream<ChatToken> streamChat(
   double? temperature,
   String model = '',
   bool ignoreEos = false,
+  String reasoningEffort = '',
 }) {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
   StreamSubscription<ChatToken>? sub;
@@ -54,6 +58,7 @@ Stream<ChatToken> streamChat(
           temperature: temperature,
           model: model,
           ignoreEos: ignoreEos,
+          reasoningEffort: reasoningEffort,
         ).listen(
           controller.add,
           onError: controller.addError,
@@ -80,6 +85,7 @@ Stream<ChatToken> _chatEvents(
   double? temperature,
   required String model,
   required bool ignoreEos,
+  required String reasoningEffort,
 }) async* {
   try {
     final request = await client.postUrl(endpoint.chatCompletions);
@@ -97,6 +103,7 @@ Stream<ChatToken> _chatEvents(
           'max_tokens': ?maxTokens,
           'temperature': ?temperature,
           if (ignoreEos) 'ignore_eos': true,
+          'reasoning_effort': ?reasoningEffortJson(reasoningEffort),
           'stream': true,
           'stream_options': {
             'include_usage': true,
@@ -250,6 +257,7 @@ Stream<List<ChatBatchDelta>> streamChatBatch(
   double? temperature,
   String model = '',
   bool ignoreEos = false,
+  String reasoningEffort = '',
   Duration interval = const Duration(milliseconds: 50),
 }) {
   final fromWorker = ReceivePort();
@@ -304,6 +312,7 @@ Stream<List<ChatBatchDelta>> streamChatBatch(
             temperature,
             model,
             ignoreEos,
+            reasoningEffort,
             interval.inMicroseconds,
           ),
           onExit: fromWorker.sendPort,
@@ -378,6 +387,7 @@ Future<void> _chatBatchWorker(
     double?,
     String,
     bool,
+    String,
     int,
   )
   args,
@@ -391,6 +401,7 @@ Future<void> _chatBatchWorker(
     temperature,
     model,
     ignoreEos,
+    reasoningEffort,
     us,
   ) = args;
   final progress = [for (var i = 1; i <= count; i++) _BatchProgress(i)];
@@ -448,6 +459,7 @@ Future<void> _chatBatchWorker(
         temperature: temperature,
         model: model,
         ignoreEos: ignoreEos,
+        reasoningEffort: reasoningEffort,
       ).listen(
         (tok) {
           final content = tok.content;

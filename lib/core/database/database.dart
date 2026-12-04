@@ -35,7 +35,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 18;
+  int get schemaVersion => 19;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -161,6 +161,14 @@ class AppDatabase extends _$AppDatabase {
           if (!have.contains(col.name)) {
             await m.addColumn(savedBenchmarks, col);
           }
+        }
+      }
+      if (from < 19) {
+        // Saved runs record the reasoning effort they sent.
+        if (!(await _columns(
+          'saved_benchmarks',
+        )).contains(savedBenchmarks.reasoningEffort.name)) {
+          await m.addColumn(savedBenchmarks, savedBenchmarks.reasoningEffort);
         }
       }
     },

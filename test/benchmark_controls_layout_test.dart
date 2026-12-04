@@ -16,7 +16,9 @@ void main() {
     (650.0, 800.0),
     (900.0, 800.0),
     (1000.0, 800.0),
+    (1100.0, 800.0),
     (1400.0, 800.0),
+    (1700.0, 800.0),
     (340.0, 420.0),
     (900.0, 420.0),
   ]) {
@@ -70,6 +72,7 @@ void main() {
       // (Before the server's models are known.)
       final model = rect(field((f) => f.placeholder == 'from /v1/models'));
       final prompt = rect(field((f) => f.prefix == '>'));
+      final reasoning = rect(field((f) => f.placeholder == 'default'));
       // The visible button (the first is a hidden copy reserving its width).
       final send = rect(find.widgetWithText(AppButton, 'Send batch').last);
 
@@ -77,17 +80,29 @@ void main() {
       expect(maxTokens.top, closeTo(batch.top, 0.01));
       expect(temp.top, closeTo(batch.top, 0.01));
       expect(maxTokens.height, closeTo(batch.height, 0.01));
+      // Reasoning is a field's height and wider than the numbers (room for a
+      // name like "minimal"): after them, or (narrowest) beside the model.
+      expect(reasoning.height, closeTo(batch.height, 0.01));
+      expect(reasoning.width, closeTo(140, 0.01));
+      if (width >= 480) {
+        expect(reasoning.top, closeTo(batch.top, 0.01));
+        expect(reasoning.left, greaterThan(temp.right));
+      } else {
+        expect(reasoning.top, closeTo(model.top, 0.01));
+        expect(reasoning.left, greaterThan(model.right));
+        expect(reasoning.right, closeTo(width, 1));
+      }
       // Send is exactly a field's height, on the model's line — narrowest,
-      // on the line under it, the model then a whole line wide.
+      // on the line under it, the model then starting a line of its own.
       expect(send.height, closeTo(model.height, 0.01));
       if (width >= 480) {
         expect(send.top, closeTo(model.top, 0.01));
       } else {
         expect(send.top, greaterThan(model.bottom));
-        expect(model.width, closeTo(width, 1));
+        expect(model.left, closeTo(0, 1));
       }
       // Very wide: the prompt joins the settings' line at the same height.
-      if (width >= 1150) {
+      if (width >= 1600) {
         expect(prompt.top, closeTo(batch.top, 0.01));
         expect(prompt.height, closeTo(batch.height, 0.01));
       } else {
@@ -98,7 +113,7 @@ void main() {
       // Send follows the prompt on the one-row layout, the model otherwise,
       // with Ignore EOS between them; narrowest, Ignore EOS starts Send's
       // line. Batch always starts the settings at the left edge.
-      final beforeSend = width >= 1150 ? prompt : model;
+      final beforeSend = width >= 1600 ? prompt : model;
       final toggle = rect(find.widgetWithText(CheckToggle, 'Ignore EOS').last);
       expect(toggle.center.dy, closeTo(send.center.dy, 1));
       if (width >= 480) {
@@ -110,7 +125,7 @@ void main() {
       expect(batch.left, closeTo(0, 1));
       // Room for a 4-digit batch size beside the dropdown segment (120 px
       // on one line; an equal share of the row when stacked).
-      expect(batch.width, greaterThanOrEqualTo(width >= 880 ? 120 : 100));
+      expect(batch.width, greaterThanOrEqualTo(width >= 1030 ? 120 : 100));
       // Room for a model name, however the row wraps (~200 px in the app;
       // less here, the test font being much wider).
       expect(model.width, greaterThanOrEqualTo(100));

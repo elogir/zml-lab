@@ -12,7 +12,7 @@ part of 'benchmark_chat_controller.dart';
 /// Seeded (per job + request) from the clicked benchmark request; each [send]
 /// appends the user's prompt and streams a single reply from
 /// `/v1/chat/completions`, sending the whole conversation as context. Replies
-/// use the benchmark run's max-tokens/temperature settings.
+/// use the benchmark run's max-tokens/temperature/reasoning-effort settings.
 ///
 /// Keep-alive so the conversation (and an in-flight reply) survives closing
 /// and reopening the popup; it resets itself when a new benchmark run
@@ -25,7 +25,7 @@ final benchmarkChatControllerProvider = BenchmarkChatControllerFamily._();
 /// Seeded (per job + request) from the clicked benchmark request; each [send]
 /// appends the user's prompt and streams a single reply from
 /// `/v1/chat/completions`, sending the whole conversation as context. Replies
-/// use the benchmark run's max-tokens/temperature settings.
+/// use the benchmark run's max-tokens/temperature/reasoning-effort settings.
 ///
 /// Keep-alive so the conversation (and an in-flight reply) survives closing
 /// and reopening the popup; it resets itself when a new benchmark run
@@ -36,7 +36,7 @@ final class BenchmarkChatControllerProvider
   /// Seeded (per job + request) from the clicked benchmark request; each [send]
   /// appends the user's prompt and streams a single reply from
   /// `/v1/chat/completions`, sending the whole conversation as context. Replies
-  /// use the benchmark run's max-tokens/temperature settings.
+  /// use the benchmark run's max-tokens/temperature/reasoning-effort settings.
   ///
   /// Keep-alive so the conversation (and an in-flight reply) survives closing
   /// and reopening the popup; it resets itself when a new benchmark run
@@ -87,13 +87,13 @@ final class BenchmarkChatControllerProvider
 }
 
 String _$benchmarkChatControllerHash() =>
-    r'db73c585673aaa375e65d5bc1100812fae401be1';
+    r'5c3460aec0bb8232c09c50b58bd98b7968483b28';
 
 /// Drives a real chat with a job's endpoint inside the benchmark focus popup.
 /// Seeded (per job + request) from the clicked benchmark request; each [send]
 /// appends the user's prompt and streams a single reply from
 /// `/v1/chat/completions`, sending the whole conversation as context. Replies
-/// use the benchmark run's max-tokens/temperature settings.
+/// use the benchmark run's max-tokens/temperature/reasoning-effort settings.
 ///
 /// Keep-alive so the conversation (and an in-flight reply) survives closing
 /// and reopening the popup; it resets itself when a new benchmark run
@@ -121,7 +121,7 @@ final class BenchmarkChatControllerFamily extends $Family
   /// Seeded (per job + request) from the clicked benchmark request; each [send]
   /// appends the user's prompt and streams a single reply from
   /// `/v1/chat/completions`, sending the whole conversation as context. Replies
-  /// use the benchmark run's max-tokens/temperature settings.
+  /// use the benchmark run's max-tokens/temperature/reasoning-effort settings.
   ///
   /// Keep-alive so the conversation (and an in-flight reply) survives closing
   /// and reopening the popup; it resets itself when a new benchmark run
@@ -144,7 +144,7 @@ final class BenchmarkChatControllerFamily extends $Family
 /// Seeded (per job + request) from the clicked benchmark request; each [send]
 /// appends the user's prompt and streams a single reply from
 /// `/v1/chat/completions`, sending the whole conversation as context. Replies
-/// use the benchmark run's max-tokens/temperature settings.
+/// use the benchmark run's max-tokens/temperature/reasoning-effort settings.
 ///
 /// Keep-alive so the conversation (and an in-flight reply) survives closing
 /// and reopening the popup; it resets itself when a new benchmark run

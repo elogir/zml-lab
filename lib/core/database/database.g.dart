@@ -839,6 +839,18 @@ class $SavedBenchmarksTable extends SavedBenchmarks
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _reasoningEffortMeta = const VerificationMeta(
+    'reasoningEffort',
+  );
+  @override
+  late final GeneratedColumn<String> reasoningEffort = GeneratedColumn<String>(
+    'reasoning_effort',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _batchSizeMeta = const VerificationMeta(
     'batchSize',
   );
@@ -946,6 +958,7 @@ class $SavedBenchmarksTable extends SavedBenchmarks
     maxTokens,
     temperature,
     ignoreEos,
+    reasoningEffort,
     batchSize,
     aggregateTokensPerSecond,
     completed,
@@ -1072,6 +1085,15 @@ class $SavedBenchmarksTable extends SavedBenchmarks
       context.handle(
         _ignoreEosMeta,
         ignoreEos.isAcceptableOrUnknown(data['ignore_eos']!, _ignoreEosMeta),
+      );
+    }
+    if (data.containsKey('reasoning_effort')) {
+      context.handle(
+        _reasoningEffortMeta,
+        reasoningEffort.isAcceptableOrUnknown(
+          data['reasoning_effort']!,
+          _reasoningEffortMeta,
+        ),
       );
     }
     if (data.containsKey('batch_size')) {
@@ -1215,6 +1237,10 @@ class $SavedBenchmarksTable extends SavedBenchmarks
         DriftSqlType.bool,
         data['${effectivePrefix}ignore_eos'],
       )!,
+      reasoningEffort: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reasoning_effort'],
+      )!,
       batchSize: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}batch_size'],
@@ -1283,6 +1309,9 @@ class SavedBenchmarkRow extends DataClass
   final int? maxTokens;
   final double? temperature;
   final bool ignoreEos;
+
+  /// The `reasoning_effort` sent; empty = none.
+  final String reasoningEffort;
   final int batchSize;
   final double aggregateTokensPerSecond;
   final int completed;
@@ -1311,6 +1340,7 @@ class SavedBenchmarkRow extends DataClass
     this.maxTokens,
     this.temperature,
     required this.ignoreEos,
+    required this.reasoningEffort,
     required this.batchSize,
     required this.aggregateTokensPerSecond,
     required this.completed,
@@ -1354,6 +1384,7 @@ class SavedBenchmarkRow extends DataClass
       map['temperature'] = Variable<double>(temperature);
     }
     map['ignore_eos'] = Variable<bool>(ignoreEos);
+    map['reasoning_effort'] = Variable<String>(reasoningEffort);
     map['batch_size'] = Variable<int>(batchSize);
     map['aggregate_tokens_per_second'] = Variable<double>(
       aggregateTokensPerSecond,
@@ -1400,6 +1431,7 @@ class SavedBenchmarkRow extends DataClass
           ? const Value.absent()
           : Value(temperature),
       ignoreEos: Value(ignoreEos),
+      reasoningEffort: Value(reasoningEffort),
       batchSize: Value(batchSize),
       aggregateTokensPerSecond: Value(aggregateTokensPerSecond),
       completed: Value(completed),
@@ -1432,6 +1464,7 @@ class SavedBenchmarkRow extends DataClass
       maxTokens: serializer.fromJson<int?>(json['maxTokens']),
       temperature: serializer.fromJson<double?>(json['temperature']),
       ignoreEos: serializer.fromJson<bool>(json['ignoreEos']),
+      reasoningEffort: serializer.fromJson<String>(json['reasoningEffort']),
       batchSize: serializer.fromJson<int>(json['batchSize']),
       aggregateTokensPerSecond: serializer.fromJson<double>(
         json['aggregateTokensPerSecond'],
@@ -1463,6 +1496,7 @@ class SavedBenchmarkRow extends DataClass
       'maxTokens': serializer.toJson<int?>(maxTokens),
       'temperature': serializer.toJson<double?>(temperature),
       'ignoreEos': serializer.toJson<bool>(ignoreEos),
+      'reasoningEffort': serializer.toJson<String>(reasoningEffort),
       'batchSize': serializer.toJson<int>(batchSize),
       'aggregateTokensPerSecond': serializer.toJson<double>(
         aggregateTokensPerSecond,
@@ -1492,6 +1526,7 @@ class SavedBenchmarkRow extends DataClass
     Value<int?> maxTokens = const Value.absent(),
     Value<double?> temperature = const Value.absent(),
     bool? ignoreEos,
+    String? reasoningEffort,
     int? batchSize,
     double? aggregateTokensPerSecond,
     int? completed,
@@ -1518,6 +1553,7 @@ class SavedBenchmarkRow extends DataClass
     maxTokens: maxTokens.present ? maxTokens.value : this.maxTokens,
     temperature: temperature.present ? temperature.value : this.temperature,
     ignoreEos: ignoreEos ?? this.ignoreEos,
+    reasoningEffort: reasoningEffort ?? this.reasoningEffort,
     batchSize: batchSize ?? this.batchSize,
     aggregateTokensPerSecond:
         aggregateTokensPerSecond ?? this.aggregateTokensPerSecond,
@@ -1555,6 +1591,9 @@ class SavedBenchmarkRow extends DataClass
           ? data.temperature.value
           : this.temperature,
       ignoreEos: data.ignoreEos.present ? data.ignoreEos.value : this.ignoreEos,
+      reasoningEffort: data.reasoningEffort.present
+          ? data.reasoningEffort.value
+          : this.reasoningEffort,
       batchSize: data.batchSize.present ? data.batchSize.value : this.batchSize,
       aggregateTokensPerSecond: data.aggregateTokensPerSecond.present
           ? data.aggregateTokensPerSecond.value
@@ -1592,6 +1631,7 @@ class SavedBenchmarkRow extends DataClass
           ..write('maxTokens: $maxTokens, ')
           ..write('temperature: $temperature, ')
           ..write('ignoreEos: $ignoreEos, ')
+          ..write('reasoningEffort: $reasoningEffort, ')
           ..write('batchSize: $batchSize, ')
           ..write('aggregateTokensPerSecond: $aggregateTokensPerSecond, ')
           ..write('completed: $completed, ')
@@ -1621,6 +1661,7 @@ class SavedBenchmarkRow extends DataClass
     maxTokens,
     temperature,
     ignoreEos,
+    reasoningEffort,
     batchSize,
     aggregateTokensPerSecond,
     completed,
@@ -1649,6 +1690,7 @@ class SavedBenchmarkRow extends DataClass
           other.maxTokens == this.maxTokens &&
           other.temperature == this.temperature &&
           other.ignoreEos == this.ignoreEos &&
+          other.reasoningEffort == this.reasoningEffort &&
           other.batchSize == this.batchSize &&
           other.aggregateTokensPerSecond == this.aggregateTokensPerSecond &&
           other.completed == this.completed &&
@@ -1675,6 +1717,7 @@ class SavedBenchmarksCompanion extends UpdateCompanion<SavedBenchmarkRow> {
   final Value<int?> maxTokens;
   final Value<double?> temperature;
   final Value<bool> ignoreEos;
+  final Value<String> reasoningEffort;
   final Value<int> batchSize;
   final Value<double> aggregateTokensPerSecond;
   final Value<int> completed;
@@ -1700,6 +1743,7 @@ class SavedBenchmarksCompanion extends UpdateCompanion<SavedBenchmarkRow> {
     this.maxTokens = const Value.absent(),
     this.temperature = const Value.absent(),
     this.ignoreEos = const Value.absent(),
+    this.reasoningEffort = const Value.absent(),
     this.batchSize = const Value.absent(),
     this.aggregateTokensPerSecond = const Value.absent(),
     this.completed = const Value.absent(),
@@ -1726,6 +1770,7 @@ class SavedBenchmarksCompanion extends UpdateCompanion<SavedBenchmarkRow> {
     this.maxTokens = const Value.absent(),
     this.temperature = const Value.absent(),
     this.ignoreEos = const Value.absent(),
+    this.reasoningEffort = const Value.absent(),
     required int batchSize,
     required double aggregateTokensPerSecond,
     required int completed,
@@ -1761,6 +1806,7 @@ class SavedBenchmarksCompanion extends UpdateCompanion<SavedBenchmarkRow> {
     Expression<int>? maxTokens,
     Expression<double>? temperature,
     Expression<bool>? ignoreEos,
+    Expression<String>? reasoningEffort,
     Expression<int>? batchSize,
     Expression<double>? aggregateTokensPerSecond,
     Expression<int>? completed,
@@ -1787,6 +1833,7 @@ class SavedBenchmarksCompanion extends UpdateCompanion<SavedBenchmarkRow> {
       if (maxTokens != null) 'max_tokens': maxTokens,
       if (temperature != null) 'temperature': temperature,
       if (ignoreEos != null) 'ignore_eos': ignoreEos,
+      if (reasoningEffort != null) 'reasoning_effort': reasoningEffort,
       if (batchSize != null) 'batch_size': batchSize,
       if (aggregateTokensPerSecond != null)
         'aggregate_tokens_per_second': aggregateTokensPerSecond,
@@ -1816,6 +1863,7 @@ class SavedBenchmarksCompanion extends UpdateCompanion<SavedBenchmarkRow> {
     Value<int?>? maxTokens,
     Value<double?>? temperature,
     Value<bool>? ignoreEos,
+    Value<String>? reasoningEffort,
     Value<int>? batchSize,
     Value<double>? aggregateTokensPerSecond,
     Value<int>? completed,
@@ -1842,6 +1890,7 @@ class SavedBenchmarksCompanion extends UpdateCompanion<SavedBenchmarkRow> {
       maxTokens: maxTokens ?? this.maxTokens,
       temperature: temperature ?? this.temperature,
       ignoreEos: ignoreEos ?? this.ignoreEos,
+      reasoningEffort: reasoningEffort ?? this.reasoningEffort,
       batchSize: batchSize ?? this.batchSize,
       aggregateTokensPerSecond:
           aggregateTokensPerSecond ?? this.aggregateTokensPerSecond,
@@ -1903,6 +1952,9 @@ class SavedBenchmarksCompanion extends UpdateCompanion<SavedBenchmarkRow> {
     if (ignoreEos.present) {
       map['ignore_eos'] = Variable<bool>(ignoreEos.value);
     }
+    if (reasoningEffort.present) {
+      map['reasoning_effort'] = Variable<String>(reasoningEffort.value);
+    }
     if (batchSize.present) {
       map['batch_size'] = Variable<int>(batchSize.value);
     }
@@ -1953,6 +2005,7 @@ class SavedBenchmarksCompanion extends UpdateCompanion<SavedBenchmarkRow> {
           ..write('maxTokens: $maxTokens, ')
           ..write('temperature: $temperature, ')
           ..write('ignoreEos: $ignoreEos, ')
+          ..write('reasoningEffort: $reasoningEffort, ')
           ..write('batchSize: $batchSize, ')
           ..write('aggregateTokensPerSecond: $aggregateTokensPerSecond, ')
           ..write('completed: $completed, ')
@@ -3577,6 +3630,7 @@ typedef $$SavedBenchmarksTableCreateCompanionBuilder =
       Value<int?> maxTokens,
       Value<double?> temperature,
       Value<bool> ignoreEos,
+      Value<String> reasoningEffort,
       required int batchSize,
       required double aggregateTokensPerSecond,
       required int completed,
@@ -3604,6 +3658,7 @@ typedef $$SavedBenchmarksTableUpdateCompanionBuilder =
       Value<int?> maxTokens,
       Value<double?> temperature,
       Value<bool> ignoreEos,
+      Value<String> reasoningEffort,
       Value<int> batchSize,
       Value<double> aggregateTokensPerSecond,
       Value<int> completed,
@@ -3696,6 +3751,11 @@ class $$SavedBenchmarksTableFilterComposer
 
   ColumnFilters<bool> get ignoreEos => $composableBuilder(
     column: $table.ignoreEos,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reasoningEffort => $composableBuilder(
+    column: $table.reasoningEffort,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3824,6 +3884,11 @@ class $$SavedBenchmarksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get reasoningEffort => $composableBuilder(
+    column: $table.reasoningEffort,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get batchSize => $composableBuilder(
     column: $table.batchSize,
     builder: (column) => ColumnOrderings(column),
@@ -3929,6 +3994,11 @@ class $$SavedBenchmarksTableAnnotationComposer
   GeneratedColumn<bool> get ignoreEos =>
       $composableBuilder(column: $table.ignoreEos, builder: (column) => column);
 
+  GeneratedColumn<String> get reasoningEffort => $composableBuilder(
+    column: $table.reasoningEffort,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get batchSize =>
       $composableBuilder(column: $table.batchSize, builder: (column) => column);
 
@@ -4014,6 +4084,7 @@ class $$SavedBenchmarksTableTableManager
                 Value<int?> maxTokens = const Value.absent(),
                 Value<double?> temperature = const Value.absent(),
                 Value<bool> ignoreEos = const Value.absent(),
+                Value<String> reasoningEffort = const Value.absent(),
                 Value<int> batchSize = const Value.absent(),
                 Value<double> aggregateTokensPerSecond = const Value.absent(),
                 Value<int> completed = const Value.absent(),
@@ -4039,6 +4110,7 @@ class $$SavedBenchmarksTableTableManager
                 maxTokens: maxTokens,
                 temperature: temperature,
                 ignoreEos: ignoreEos,
+                reasoningEffort: reasoningEffort,
                 batchSize: batchSize,
                 aggregateTokensPerSecond: aggregateTokensPerSecond,
                 completed: completed,
@@ -4066,6 +4138,7 @@ class $$SavedBenchmarksTableTableManager
                 Value<int?> maxTokens = const Value.absent(),
                 Value<double?> temperature = const Value.absent(),
                 Value<bool> ignoreEos = const Value.absent(),
+                Value<String> reasoningEffort = const Value.absent(),
                 required int batchSize,
                 required double aggregateTokensPerSecond,
                 required int completed,
@@ -4091,6 +4164,7 @@ class $$SavedBenchmarksTableTableManager
                 maxTokens: maxTokens,
                 temperature: temperature,
                 ignoreEos: ignoreEos,
+                reasoningEffort: reasoningEffort,
                 batchSize: batchSize,
                 aggregateTokensPerSecond: aggregateTokensPerSecond,
                 completed: completed,

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/execution/native_io.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/util/reasoning_effort.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../models/benchmark.dart';
 import '../../saved_benchmarks/presentation/save_benchmark_dialog.dart';
@@ -58,6 +59,7 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
   late final TextEditingController _maxTokens;
   late final TextEditingController _temperature;
   late final TextEditingController _model;
+  late final TextEditingController _reasoning;
   _BenchView _view = _BenchView.grid;
 
   @override
@@ -74,6 +76,7 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
       text: run.temperature?.toString() ?? '',
     );
     _model = TextEditingController(text: run.model);
+    _reasoning = TextEditingController(text: run.reasoningEffort);
     // What the server serves, for the Model field's placeholder.
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _controller.detectModels(widget.target),
@@ -102,6 +105,7 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
     _maxTokens.dispose();
     _temperature.dispose();
     _model.dispose();
+    _reasoning.dispose();
     super.dispose();
   }
 
@@ -178,6 +182,7 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
           maxTokens: _maxTokens,
           temperature: _temperature,
           model: _model,
+          reasoning: _reasoning,
           serverModels: run.serverModels,
           loadModels: _loadModels,
           ignoreEos: run.ignoreEos,
@@ -196,6 +201,7 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
           onTemperatureChanged: (v) =>
               _controller.setTemperature(double.tryParse(v.trim())),
           onModelChanged: _controller.setModel,
+          onReasoningChanged: _controller.setReasoningEffort,
         ),
         const SizedBox(height: AppSpacing.lg),
         _AggregateBar(run: run, copyText: copyText),
@@ -252,6 +258,7 @@ class _Controls extends StatelessWidget {
     required this.maxTokens,
     required this.temperature,
     required this.model,
+    required this.reasoning,
     required this.serverModels,
     required this.loadModels,
     required this.ignoreEos,
@@ -265,6 +272,7 @@ class _Controls extends StatelessWidget {
     required this.onMaxTokensChanged,
     required this.onTemperatureChanged,
     required this.onModelChanged,
+    required this.onReasoningChanged,
   });
 
   final TextEditingController prompt;
@@ -272,6 +280,7 @@ class _Controls extends StatelessWidget {
   final TextEditingController maxTokens;
   final TextEditingController temperature;
   final TextEditingController model;
+  final TextEditingController reasoning;
 
   /// What the server's `/models` listed (null = not asked yet).
   final List<String>? serverModels;
@@ -287,6 +296,7 @@ class _Controls extends StatelessWidget {
   final ValueChanged<String> onMaxTokensChanged;
   final ValueChanged<String> onTemperatureChanged;
   final ValueChanged<String> onModelChanged;
+  final ValueChanged<String> onReasoningChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -360,6 +370,19 @@ class _Controls extends StatelessWidget {
             2,
           ),
         ];
+        // Sent as reasoning_effort: a name, or (llmd) a 0–100 budget. Empty =
+        // not sent, the server's default. A fixed width, wider than the
+        // numbers: a name like "minimal" (or "default") fits beside the ▾.
+        final reasoningField = SizedBox(
+          width: 140,
+          child: SettingField(
+            label: 'Reasoning',
+            placeholder: 'default',
+            controller: reasoning,
+            presets: reasoningEffortPresets,
+            onChanged: onReasoningChanged,
+          ),
+        );
         // An override: empty sends the server's model when it serves just
         // one, `zml_model` when it lists none (llmd ignores the name; vLLM
         // requires the real one). The ▾ lists what it serves.
@@ -423,6 +446,8 @@ class _Controls extends StatelessWidget {
             children: [
               ...numbers,
               const SizedBox(width: AppSpacing.md),
+              reasoningField,
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 flex: 4,
                 child: LabeledControl(label: 'Model', child: modelField),
@@ -443,18 +468,38 @@ class _Controls extends StatelessWidget {
                 children: [
                   ...numbers,
                   const SizedBox(width: AppSpacing.md),
+                  reasoningField,
+                  const SizedBox(width: AppSpacing.md),
                   send,
                 ],
               )
             else ...[
-              Row(children: numbers),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  ...numbers,
+                  if (modelBesideSend) ...[
+                    const SizedBox(width: AppSpacing.md),
+                    reasoningField,
+                  ],
+                ],
+              ),
               const SizedBox(height: AppSpacing.sm),
               if (modelBesideSend)
                 Row(children: [send])
               else ...[
-                // Narrowest: the model gets the whole line, Ignore EOS and
-                // Send one under it.
-                LabeledControl(label: 'Model', child: modelField),
+                // Narrowest: the model and reasoning get a line, Ignore EOS
+                // and Send one under it.
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: LabeledControl(label: 'Model', child: modelField),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    reasoningField,
+                  ],
+                ),
                 const SizedBox(height: AppSpacing.sm),
                 Stack(
                   children: [
@@ -489,15 +534,16 @@ class _Controls extends StatelessWidget {
   // The breakpoints keep the model field ~200 px wide or more: room for a
   // model name, not just its first letters.
 
-  /// From this width the prompt joins the settings' row.
-  static const _promptInlineWidth = 1150.0;
+  /// From this width the prompt joins the settings' row: beside the
+  /// numbers, reasoning, model, Ignore EOS and Send, it still gets ~370 px.
+  static const _promptInlineWidth = 1600.0;
 
   /// Below this the model and Send get a line of their own, under the
   /// numbers.
-  static const _oneLineWidth = 880.0;
+  static const _oneLineWidth = 1030.0;
 
-  /// Below this the model gets a line to itself, Ignore EOS and Send one
-  /// under it.
+  /// Below this the model gets a line with reasoning, Ignore EOS and Send
+  /// one under it.
   static const _modelLineWidth = 480.0;
 }
 

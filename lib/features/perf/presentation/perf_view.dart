@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../models/perf_report.dart';
 import '../../../core/shell/app_fullscreen.dart';
+import '../../../core/util/reasoning_effort.dart';
 import '../application/perf_controller.dart';
 import '../../settings/application/settings_controller.dart';
 import '../application/sharegpt_dataset.dart';
@@ -393,15 +394,7 @@ class _Controls extends StatelessWidget {
       label: 'Reasoning',
       controller: reasoning,
       placeholder: 'default',
-      presets: const [
-        'none',
-        'minimal',
-        'low',
-        'medium',
-        'high',
-        'xhigh',
-        'max',
-      ],
+      presets: reasoningEffortPresets,
       onChanged: (v) => onPatch((p) => p.copyWith(reasoningEffort: v.trim())),
     );
     // Wider than the numbers in every layout: a name like "minimal" (or the

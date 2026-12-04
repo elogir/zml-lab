@@ -66,6 +66,7 @@ class SettingsController extends _$SettingsController {
       benchTemperature: sanitizeTemperature(d('benchTemperature')),
       benchModel: raw['benchModel'] ?? def.benchModel,
       benchIgnoreEos: raw['benchIgnoreEos'] == 'true',
+      benchReasoningEffort: raw['benchReasoningEffort'] ?? '',
       benchCopyTemplate: raw['benchCopyTemplate'] ?? def.benchCopyTemplate,
       perfDatasetPath: raw['perfDatasetPath'] ?? def.perfDatasetPath,
       perfChipMetricsUrl: raw['perfChipMetricsUrl'] ?? def.perfChipMetricsUrl,
@@ -161,6 +162,15 @@ class SettingsController extends _$SettingsController {
   void setBenchIgnoreEos(bool on) {
     state = state.copyWith(benchIgnoreEos: on);
     on ? _repo.put('benchIgnoreEos', 'true') : _repo.remove('benchIgnoreEos');
+  }
+
+  /// Empty = not sent with benchmark requests: the server's default.
+  void setBenchReasoningEffort(String effort) {
+    final v = effort.trim();
+    state = state.copyWith(benchReasoningEffort: v);
+    v.isEmpty
+        ? _repo.remove('benchReasoningEffort')
+        : _repo.put('benchReasoningEffort', v);
   }
 
   /// Stored verbatim (whitespace is part of the format). Empty = back to the

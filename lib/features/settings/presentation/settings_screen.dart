@@ -31,6 +31,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late final TextEditingController _maxTokens;
   late final TextEditingController _temperature;
   late final TextEditingController _benchModel;
+  late final TextEditingController _benchReasoning;
   late final TextEditingController _copyTemplate;
   late final TextEditingController _perfDataset;
   late final TextEditingController _perfZmlSmiPort;
@@ -56,6 +57,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       text: s.benchTemperature?.toString() ?? '',
     );
     _benchModel = TextEditingController(text: s.benchModel);
+    _benchReasoning = TextEditingController(text: s.benchReasoningEffort);
     _copyTemplate = TextEditingController(text: s.benchCopyTemplate);
     _perfDataset = TextEditingController(text: s.perfDatasetPath);
     _perfZmlSmiPort = TextEditingController(
@@ -81,6 +83,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _maxTokens.dispose();
     _temperature.dispose();
     _benchModel.dispose();
+    _benchReasoning.dispose();
     _copyTemplate.dispose();
     _perfDataset.dispose();
     _perfZmlSmiPort.dispose();
@@ -115,6 +118,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _maxTokens.text = s.benchMaxTokens?.toString() ?? '';
       _temperature.text = s.benchTemperature?.toString() ?? '';
       _benchModel.text = s.benchModel;
+      _benchReasoning.text = s.benchReasoningEffort;
       _copyTemplate.text = s.benchCopyTemplate;
       _perfDataset.text = s.perfDatasetPath;
       _perfZmlSmiPort.text = s.perfZmlSmiPort == defaultZmlSmiPort
@@ -359,6 +363,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         SegmentOption(value: true, label: 'On'),
                         SegmentOption(value: false, label: 'Off'),
                       ],
+                    ),
+                  ),
+                  _SettingRow(
+                    title: 'Reasoning effort',
+                    description:
+                        'Sent as reasoning_effort: a name (none, low, medium, '
+                        'high, …) or, for llmd, a 0–100 budget. Empty = not '
+                        'sent: the server\'s default.',
+                    control: SizedBox(
+                      width: 120,
+                      child: AppTextField(
+                        controller: _benchReasoning,
+                        mono: true,
+                        placeholder: 'default',
+                        onChanged: _controller.setBenchReasoningEffort,
+                      ),
                     ),
                   ),
                 ],

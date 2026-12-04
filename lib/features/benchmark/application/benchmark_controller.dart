@@ -102,6 +102,7 @@ class BenchmarkController extends _$BenchmarkController {
       temperature: s.benchTemperature,
       model: s.benchModel,
       ignoreEos: s.benchIgnoreEos,
+      reasoningEffort: s.benchReasoningEffort,
     );
   }
 
@@ -161,6 +162,10 @@ class BenchmarkController extends _$BenchmarkController {
 
   /// Replies run to the token cap, past EOS.
   void setIgnoreEos(bool on) => state = state.copyWith(ignoreEos: on);
+
+  /// Empty = not sent: the server's default.
+  void setReasoningEffort(String effort) =>
+      state = state.copyWith(reasoningEffort: effort.trim());
 
   /// Fires the batch at [endpoint]'s `/chat/completions`.
   ///
@@ -225,6 +230,7 @@ class BenchmarkController extends _$BenchmarkController {
           temperature: state.temperature,
           model: model,
           ignoreEos: state.ignoreEos,
+          reasoningEffort: state.reasoningEffort,
           // Token-by-token for a small batch; coarser merges for a big one,
           // whose flushes back off anyway (see [_flushInterval]).
           interval: Duration(milliseconds: n <= 128 ? 16 : 33),
