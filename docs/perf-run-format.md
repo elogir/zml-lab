@@ -156,7 +156,7 @@ load every line with one column list. ZML-Lab fills in what it can detect. The r
     "name": "ShareGPT_V3_unfiltered_cleaned_split.json",
     "sha256": "35f0e213ce091ed9b9af2a1f0755e9d39f9ccec34ab281cd4ca60d70f6479ba4"
   },
-  "chip_metrics": { "url": "http://10.0.0.5:9090", "interval_ms": 500 },  // auto, null if none
+  "chip_metrics": { "url": "http://10.0.0.5:8890", "interval_ms": 500 },  // auto, null if none
 
   "summary": {                               // auto — ZML-Lab's own numbers, for listings;
     "requests": 144,                         //   the website recomputes them from the lines
@@ -379,7 +379,7 @@ GROUP BY p.i ORDER BY p.i;
 
 - **During a run** the benchmarker's event stream is spooled to disk.
   - If `zml-smi --api` answers, chip samples are kept as well. ZML-Lab asks
-    the target's host on the Settings port (9090 by default) unless the
+    the target's host on the Settings port (8890 by default) unless the
     Metrics popover points elsewhere; Metrics is in the Perf tool's target bar.
   - Chip samples are shown live and summed up in the report, per chip and as
     energy per token.

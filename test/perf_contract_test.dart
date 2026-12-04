@@ -439,12 +439,12 @@ void main() {
   }, skip: skip);
 
   test('zml-smi is looked for on the target unless told otherwise', () {
-    expect(zmlSmiUrl('', 'gpu-box'), 'http://gpu-box:9090');
+    expect(zmlSmiUrl('', 'gpu-box'), 'http://gpu-box:8890');
     expect(zmlSmiUrl('9091', 'gpu-box'), 'http://gpu-box:9091');
     expect(zmlSmiUrl(':9091', '10.0.0.5'), 'http://10.0.0.5:9091');
-    expect(zmlSmiUrl('other', 'gpu-box'), 'http://other:9090');
+    expect(zmlSmiUrl('other', 'gpu-box'), 'http://other:8890');
     expect(zmlSmiUrl('other:1234', 'gpu-box'), 'http://other:1234');
-    expect(zmlSmiUrl('https://smi.lan/api', 'x'), 'https://smi.lan:9090/api');
+    expect(zmlSmiUrl('https://smi.lan/api', 'x'), 'https://smi.lan:8890/api');
     expect(zmlSmiUrl('http://{host}:9095', 'gpu-box'), 'http://gpu-box:9095');
     expect(zmlSmiUrl('[::1]:9091', 'x'), 'http://[::1]:9091');
     // The Settings port is the default; the popover's address overrides it.

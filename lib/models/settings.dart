@@ -15,7 +15,7 @@ const defaultPerfDatasetPath =
 const defaultChipMetricsUrl = '';
 
 /// zml-smi's port when only a host is known (zml-smi's own default).
-const defaultZmlSmiPort = 9090;
+const defaultZmlSmiPort = 8890;
 
 /// The prompt a fresh benchmark run starts with when none is configured.
 const defaultBenchmarkPrompt =
