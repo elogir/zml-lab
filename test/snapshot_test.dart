@@ -1,8 +1,7 @@
-import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zml_lab/core/theme/app_theme.dart';
@@ -155,51 +154,25 @@ void main() {
     expect(find.text('Copy graphs'), findsOneWidget);
   });
 
-  test('a PNG lands on a pasteboard as PNG and TIFF', () async {
-    // A 2×1 picture, made here so the test needs no file.
-    final recorder = ui.PictureRecorder();
-    Canvas(recorder).drawRect(
-      const Rect.fromLTWH(0, 0, 2, 1),
-      Paint()..color = const Color(0xFF3366FF),
-    );
-    final image = await recorder.endRecording().toImage(2, 1);
-    final png = (await image.toByteData(
-      format: ui.ImageByteFormat.png,
-    ))!.buffer.asUint8List();
+  testWidgets(
+    'a PNG is handed to the pasteboard plugin',
+    (tester) async {
+      // The plugin's native side isn't there in a test: stand in for it.
+      const channel = MethodChannel('pasteboard');
+      final calls = <MethodCall>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
-    // Its own pasteboard, not the clipboard: the test leaves what the
-    // person running it has copied alone.
-    final name = 'zml-lab-test-${DateTime.now().microsecondsSinceEpoch}';
-    await copyPngToClipboard(png, pasteboard: name);
-
-    final read = await Process.run('/usr/bin/osascript', [
-      '-l',
-      'JavaScript',
-      '-e',
-      '''
-ObjC.import("AppKit");
-function run(argv) {
-  const pb = \$.NSPasteboard.pasteboardWithName(argv[0]);
-  const png = pb.dataForType("public.png");
-  const out = JSON.stringify({
-    types: ObjC.deepUnwrap(pb.types),
-    png: png.isNil() ? null : ObjC.unwrap(png.base64EncodedStringWithOptions(0)),
-  });
-  pb.releaseGlobally;
-  return out;
-}
-''',
-      name,
-    ]);
-    expect(read.exitCode, 0, reason: '${read.stderr}');
-    final got = jsonDecode(read.stdout as String) as Map<String, dynamic>;
-    expect(got['types'], containsAll(['public.png', 'public.tiff']));
-    expect(base64Decode(got['png'] as String), png);
-
-    // What isn't a picture is refused, not put there.
-    await expectLater(
-      copyPngToClipboard(Uint8List.fromList([1, 2, 3]), pasteboard: name),
-      throwsA(isA<ProcessException>()),
-    );
-  }, skip: canCopyImages ? false : 'copying images is macOS only');
+      final png = Uint8List.fromList([137, 80, 78, 71]);
+      await copyPngToClipboard(png);
+      expect(calls.single.method, 'writeImage');
+      expect(calls.single.arguments, png);
+    },
+    // The package sends the bytes themselves on macOS (a file elsewhere).
+    skip: !Platform.isMacOS,
+  );
 }

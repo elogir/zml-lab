@@ -1,4 +1,11 @@
-// Putting a picture on the system clipboard (Flutter's own Clipboard only
-// carries text). Native only, and only where the platform has a way.
-export 'image_clipboard_stub.dart'
-    if (dart.library.io) 'image_clipboard_io.dart';
+import 'package:flutter/foundation.dart';
+import 'package:pasteboard/pasteboard.dart';
+
+/// Whether [copyPngToClipboard] works here: everywhere but Linux, where the
+/// `pasteboard` package reads pictures but doesn't write them.
+bool get canCopyImages =>
+    kIsWeb || defaultTargetPlatform != TargetPlatform.linux;
+
+/// Puts [png] on the system clipboard as a picture, ready to paste into a
+/// chat or a document (Flutter's own `Clipboard` only carries text).
+Future<void> copyPngToClipboard(Uint8List png) => Pasteboard.writeImage(png);
