@@ -1,8 +1,12 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart' show DefaultMaterialLocalizations;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zml_lab/core/theme/app_theme.dart';
+import 'package:zml_lab/core/util/image_clipboard.dart';
+import 'package:zml_lab/core/util/snapshot.dart';
 import 'package:zml_lab/core/widgets/widgets.dart';
 import 'package:zml_lab/features/saved_benchmarks/application/saved_benchmarks_providers.dart';
 import 'package:zml_lab/features/saved_benchmarks/presentation/saved_benchmarks_screen.dart';
@@ -130,8 +134,38 @@ void main() {
     expect(find.text('Compare 2 perf reports'), findsOneWidget);
     // It opens on the charts; the table is the other view.
     expect(find.text('TTFT percentiles'), findsOneWidget);
+    // Each view copies what it shows: the charts as a picture.
+    final picture = canCopyImages ? findsOneWidget : findsNothing;
+    expect(find.text('Copy graphs'), picture);
+    expect(find.text('Copy table'), canCopyImages ? findsNothing : findsOne);
+
+    // The picture: the runs' names over all of the charts, at twice the
+    // size, with a margin around.
+    final parts = [
+      for (final w in tester.widgetList<RepaintBoundary>(
+        find.byWidgetPredicate(
+          (w) => w is RepaintBoundary && '${w.key}'.contains('compare '),
+        ),
+      ))
+        w.key! as GlobalKey,
+    ];
+    expect(parts, hasLength(2));
+    final sizes = [for (final k in parts) tester.getSize(find.byKey(k))];
+    final png = await tester.runAsync(
+      () => snapshotPng(parts, background: AppColors.dark.surface, gap: 0),
+    );
+    final decoded = await tester.runAsync(() async {
+      final codec = await ui.instantiateImageCodec(png!);
+      return (await codec.getNextFrame()).image;
+    });
+    expect(decoded!.width, (sizes[0].width + 32) * 2);
+    expect(decoded.height, (sizes[0].height + sizes[1].height + 32) * 2);
+
     await tester.tap(find.text('Table'));
     await tester.pumpAndSettle();
+    // The table as text, or as a picture too.
+    expect(find.text('Copy table'), findsOneWidget);
+    expect(find.text('Copy image'), picture);
     // Oldest first: the local run (500 tok/s) is the baseline.
     expect(find.text('+500.0%'), findsOneWidget);
     expect(tester.takeException(), isNull);

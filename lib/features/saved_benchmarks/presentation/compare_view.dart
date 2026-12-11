@@ -5,6 +5,8 @@ import 'package:flutter/widgets.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/util/format.dart';
+import '../../../core/util/image_clipboard.dart';
+import '../../../core/util/snapshot.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../models/perf_report.dart';
 import '../domain/saved_entry.dart';
@@ -331,6 +333,11 @@ class _CompareViewState extends State<_CompareView> {
       ? _CompareTab.table
       : _CompareTab.charts;
 
+  /// What a copied picture is made of: the runs' names, and under them the
+  /// view's whole content (not only what's scrolled into sight).
+  final _namesKey = GlobalKey(debugLabel: 'compare names');
+  final _contentKey = GlobalKey(debugLabel: 'compare content');
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -401,11 +408,28 @@ class _CompareViewState extends State<_CompareView> {
                       ),
                       const SizedBox(width: AppSpacing.sm),
                     ],
-                    CopyButton(
-                      text: compareMarkdown(entries, _baseline),
-                      label: 'Copy table',
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
+                    // The view as a picture, to paste where a table of
+                    // text won't do.
+                    if (canCopyImages) ...[
+                      CopyImageButton(
+                        label: _tab == _CompareTab.charts
+                            ? 'Copy graphs'
+                            : 'Copy image',
+                        pngBuilder: () => snapshotPng(
+                          [_namesKey, _contentKey],
+                          background: c.surface,
+                          gap: 0,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
+                    if (_tab == _CompareTab.table || !canCopyImages) ...[
+                      CopyButton(
+                        text: compareMarkdown(entries, _baseline),
+                        label: 'Copy table',
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
                     AppIconButton(
                       icon: AppIcons.close,
                       onPressed: () => Navigator.of(context).pop(),
@@ -419,6 +443,8 @@ class _CompareViewState extends State<_CompareView> {
                     colors: colors,
                     baseline: _baseline,
                     onBaseline: (i) => setState(() => _baseline = i),
+                    namesKey: _namesKey,
+                    contentKey: _contentKey,
                     charts: _tab == _CompareTab.charts
                         ? CompareCharts(
                             charts: _charts,
@@ -446,6 +472,8 @@ class _CompareBody extends StatelessWidget {
     required this.colors,
     required this.baseline,
     required this.onBaseline,
+    required this.namesKey,
+    required this.contentKey,
     this.charts,
   });
 
@@ -453,6 +481,11 @@ class _CompareBody extends StatelessWidget {
   final List<Color> colors;
   final int baseline;
   final ValueChanged<int> onBaseline;
+
+  /// The [RepaintBoundary]s a copied picture is taken from: the runs'
+  /// names, and the charts or the table.
+  final GlobalKey namesKey;
+  final GlobalKey contentKey;
   final Widget? charts;
 
   static const _labelWidth = 150.0;
@@ -557,41 +590,44 @@ class _CompareBody extends StatelessWidget {
               delegate: _PinnedHeader(
                 height: _headerHeight,
                 color: c.surface,
-                child: header,
+                child: RepaintBoundary(key: namesKey, child: header),
               ),
             ),
-            if (charts case final charts?)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.lg),
-                  child: charts,
-                ),
-              )
-            else
-              SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    section('SETUP'),
-                    for (final f in _shownFacts(entries)) factRow(f),
-                    section('RESULTS'),
-                    for (final m in _shownMeasures(entries))
-                      row(Text(m.label, style: context.text.small), [
-                        for (final (i, e) in entries.indexed)
-                          _MeasureCell(
-                            measure: m,
-                            value: m.value(e),
-                            change: i == baseline || m.better == null
-                                ? null
-                                : _change(
-                                    m.value(e),
-                                    m.value(entries[baseline]),
-                                  ),
-                          ),
-                      ]),
-                  ],
-                ),
+            SliverToBoxAdapter(
+              // Its own layer, so a picture of it has all of it: what's
+              // scrolled out of sight too.
+              child: RepaintBoundary(
+                key: contentKey,
+                child: switch (charts) {
+                  final charts? => Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.lg),
+                    child: charts,
+                  ),
+                  null => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      section('SETUP'),
+                      for (final f in _shownFacts(entries)) factRow(f),
+                      section('RESULTS'),
+                      for (final m in _shownMeasures(entries))
+                        row(Text(m.label, style: context.text.small), [
+                          for (final (i, e) in entries.indexed)
+                            _MeasureCell(
+                              measure: m,
+                              value: m.value(e),
+                              change: i == baseline || m.better == null
+                                  ? null
+                                  : _change(
+                                      m.value(e),
+                                      m.value(entries[baseline]),
+                                    ),
+                            ),
+                        ]),
+                    ],
+                  ),
+                },
               ),
+            ),
           ],
         );
         // Too many runs for the width: the whole view scrolls sideways
