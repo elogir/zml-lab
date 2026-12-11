@@ -323,7 +323,8 @@ class _CompareView extends StatefulWidget {
 
 enum _CompareTab { charts, table }
 
-class _CompareViewState extends State<_CompareView> {
+class _CompareViewState extends State<_CompareView>
+    with SingleTickerProviderStateMixin {
   /// The run the others are measured against.
   int _baseline = 0;
 
@@ -333,9 +334,59 @@ class _CompareViewState extends State<_CompareView> {
       ? _CompareTab.table
       : _CompareTab.charts;
 
-  /// The chart (an index into [_charts]) that fills the window, the view
-  /// growing to it; null = all of them, in their grid.
-  int? _expanded;
+  /// The chart (an index into [_charts]) that fills the window — or is on
+  /// its way there, or back to its place among the others. Null = all of
+  /// them, in their grid.
+  int? _alone;
+
+  /// 0 with the charts in their grid, 1 with [_alone] filling the window:
+  /// the view grows to the window as the chart grows out of its place.
+  late final AnimationController _grow;
+  late final Animation<double> _growth;
+
+  /// Each chart's card in the grid: where [_alone] grows from, and back to.
+  late final _cardKeys = [for (final _ in _charts) GlobalKey()];
+  final _gridKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _grow =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 280),
+        )..addStatusListener((status) {
+          // Back in its place: the grid has it again.
+          if (status == AnimationStatus.dismissed && _alone != null) {
+            setState(() => _alone = null);
+          }
+        });
+    _growth = CurvedAnimation(parent: _grow, curve: Curves.easeInOutCubic);
+  }
+
+  @override
+  void dispose() {
+    _grow.dispose();
+    super.dispose();
+  }
+
+  /// Whether a chart fills the window, or is growing to.
+  bool get _isAlone =>
+      _alone != null &&
+      (_grow.status == AnimationStatus.forward ||
+          _grow.status == AnimationStatus.completed);
+
+  /// [chart] alone, or (null) all of them back.
+  void _showAlone(int? chart) {
+    if (chart == null) {
+      _grow.reverse();
+      // The copy button and Escape follow at once, not when it's back.
+      setState(() {});
+    } else {
+      _grow.forward();
+      setState(() => _alone = chart);
+    }
+  }
 
   /// The runs (by index) left out of the charts: a click on a run's name
   /// over them takes it out, or puts it back. Never all of them.
@@ -348,141 +399,192 @@ class _CompareViewState extends State<_CompareView> {
   });
 
   /// What a copied picture is made of: the runs' names, and under them the
-  /// view's whole content (not only what's scrolled into sight).
+  /// view's whole content (not only what's scrolled into sight) — or, when
+  /// one fills the window, that chart.
   final _namesKey = GlobalKey(debugLabel: 'compare names');
   final _contentKey = GlobalKey(debugLabel: 'compare content');
+  final _aloneKey = GlobalKey(debugLabel: 'compare chart alone');
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final entries = widget.entries;
-    final kind = entries.first.kind;
     final palette = c.brightness == Brightness.dark
         ? _seriesDark
         : _seriesLight;
     final colors = [
       for (var i = 0; i < entries.length; i++) palette[i % palette.length],
     ];
-    final size = MediaQuery.sizeOf(context);
-    final expanded = _tab == _CompareTab.charts ? _expanded : null;
-    // One chart alone takes the whole window.
-    final width = expanded != null
-        ? size.width
-        : (size.width * 0.8).clamp(560.0, 1280.0);
-    final height = expanded != null
-        ? size.height
-        : (size.height * 0.85).clamp(420.0, 980.0);
-
+    final names = [for (final e in entries) e.name];
+    // Built here, not on every frame of the growing: the charts are the
+    // same ones throughout, only the one alone is laid out again.
+    final grid = _tab == _CompareTab.charts
+        ? CompareCharts(
+            charts: _charts,
+            names: names,
+            colors: colors,
+            hidden: _hidden,
+            onExpand: _showAlone,
+            cardKeys: _cardKeys,
+          )
+        : null;
+    final alone = switch (_alone) {
+      final i? when grid != null => CompareChartCard(
+        chart: _charts[i],
+        names: names,
+        colors: colors,
+        hidden: _hidden,
+        alone: true,
+        onExpand: () => _showAlone(null),
+      ),
+      _ => null,
+    };
     return PopScope(
       // Escape (or a click outside) first brings the other charts back.
-      canPop: expanded == null,
+      canPop: !_isAlone,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _expanded = null);
+        if (!didPop) _showAlone(null);
       },
-      child: Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: width, maxHeight: height),
-          child: Padding(
+      child: AnimatedBuilder(
+        animation: _growth,
+        builder: (context, _) =>
+            _view(context, colors: colors, grid: grid, alone: alone),
+      ),
+    );
+  }
+
+  Widget _view(
+    BuildContext context, {
+    required List<Color> colors,
+    required Widget? grid,
+    required Widget? alone,
+  }) {
+    final c = context.colors;
+    final entries = widget.entries;
+    final kind = entries.first.kind;
+    final window = MediaQuery.sizeOf(context);
+    // Among the others the view is a panel in the window; one chart alone
+    // takes all of it.
+    final rest = Size(
+      math.min((window.width * 0.8).clamp(560.0, 1280.0), window.width),
+      math.min((window.height * 0.85).clamp(420.0, 980.0), window.height),
+    );
+    final size = Size.lerp(rest, window, alone == null ? 0 : _growth.value)!;
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: size.width,
+          maxHeight: size.height,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: AppPanel(
+            color: c.surface,
             padding: const EdgeInsets.all(AppSpacing.xl),
-            child: AppPanel(
-              color: c.surface,
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Icon(AppIcons.compare, size: 15, color: c.textSecondary),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          'Comparing ${entries.length} '
-                          '${kind == SavedKind.perf ? 'perf reports' : 'chat benchmarks'}',
-                          style: context.text.bodyStrong,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(AppIcons.compare, size: 15, color: c.textSecondary),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        'Comparing ${entries.length} '
+                        '${kind == SavedKind.perf ? 'perf reports' : 'chat benchmarks'}',
+                        style: context.text.bodyStrong,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    // What each view copies comes first, the switch after
+                    // it: the views have different buttons, and this way
+                    // the switch doesn't move from under the pointer.
+                    // The view as a picture, to paste where a table of
+                    // text won't do.
+                    if (canCopyImages) ...[
+                      CopyImageButton(
+                        label: _tab == _CompareTab.table
+                            ? 'Copy image'
+                            : _isAlone
+                            ? 'Copy graph'
+                            : 'Copy graphs',
+                        // The chart that fills the window, and not the
+                        // others behind it.
+                        pngBuilder: () => snapshotPng(
+                          [_namesKey, _isAlone ? _aloneKey : _contentKey],
+                          background: c.surface,
+                          gap: _isAlone ? AppSpacing.lg : 0,
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
-                      // What each view copies comes first, the switch after
-                      // it: the views have different buttons, and this way
-                      // the switch doesn't move from under the pointer.
-                      // The view as a picture, to paste where a table of
-                      // text won't do.
-                      if (canCopyImages) ...[
-                        CopyImageButton(
-                          label: _tab == _CompareTab.charts
-                              ? 'Copy graphs'
-                              : 'Copy image',
-                          pngBuilder: () => snapshotPng(
-                            [_namesKey, _contentKey],
-                            background: c.surface,
-                            gap: 0,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                      ],
-                      if (_tab == _CompareTab.table || !canCopyImages) ...[
-                        CopyButton(
-                          text: compareMarkdown(entries, _baseline),
-                          label: 'Copy table',
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                      ],
-                      if (_charts.isNotEmpty) ...[
-                        SegmentedControl<_CompareTab>(
-                          value: _tab,
-                          onChanged: (v) => setState(() {
-                            _tab = v;
-                            _expanded = null;
-                          }),
-                          options: const [
-                            SegmentOption(
-                              value: _CompareTab.charts,
-                              label: 'Charts',
-                              icon: AppIcons.chart,
-                            ),
-                            SegmentOption(
-                              value: _CompareTab.table,
-                              label: 'Table',
-                              icon: AppIcons.table,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                      ],
-                      AppIconButton(
-                        icon: AppIcons.close,
-                        onPressed: () => Navigator.of(context).pop(),
-                      ),
                     ],
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  Expanded(
-                    child: _CompareBody(
-                      entries: entries,
-                      colors: colors,
-                      baseline: _baseline,
-                      onBaseline: (i) => setState(() => _baseline = i),
-                      hidden: _hidden,
-                      onHide: _toggleHidden,
-                      namesKey: _namesKey,
-                      contentKey: _contentKey,
-                      fill: expanded != null,
-                      charts: _tab == _CompareTab.charts
-                          ? CompareCharts(
-                              charts: _charts,
-                              names: [for (final e in entries) e.name],
-                              colors: colors,
-                              hidden: _hidden,
-                              expanded: expanded,
-                              onExpand: (i) => setState(() => _expanded = i),
-                            )
-                          : null,
+                    if (_tab == _CompareTab.table || !canCopyImages) ...[
+                      CopyButton(
+                        text: compareMarkdown(entries, _baseline),
+                        label: 'Copy table',
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
+                    if (_charts.isNotEmpty) ...[
+                      SegmentedControl<_CompareTab>(
+                        value: _tab,
+                        onChanged: (v) => setState(() {
+                          _tab = v;
+                          // The table has no chart to fill the window.
+                          _alone = null;
+                          _grow.value = 0;
+                        }),
+                        options: const [
+                          SegmentOption(
+                            value: _CompareTab.charts,
+                            label: 'Charts',
+                            icon: AppIcons.chart,
+                          ),
+                          SegmentOption(
+                            value: _CompareTab.table,
+                            label: 'Table',
+                            icon: AppIcons.table,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
+                    AppIconButton(
+                      icon: AppIcons.close,
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Expanded(
+                  child: _CompareBody(
+                    entries: entries,
+                    colors: colors,
+                    baseline: _baseline,
+                    onBaseline: (i) => setState(() => _baseline = i),
+                    hidden: _hidden,
+                    onHide: _toggleHidden,
+                    namesKey: _namesKey,
+                    contentKey: _contentKey,
+                    charts: grid,
+                    gridKey: _gridKey,
+                    alone: alone,
+                    aloneKey: _aloneKey,
+                    aloneFrom: switch (_alone) {
+                      final i? => _cardKeys[i],
+                      null => null,
+                    },
+                    growth: alone == null ? 0 : _growth.value,
+                    grown: Size(
+                      size.width - rest.width,
+                      size.height - rest.height,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -504,8 +606,13 @@ class _CompareBody extends StatelessWidget {
     required this.onHide,
     required this.namesKey,
     required this.contentKey,
+    required this.gridKey,
+    required this.aloneKey,
     this.charts,
-    this.fill = false,
+    this.alone,
+    this.aloneFrom,
+    this.growth = 0,
+    this.grown = Size.zero,
   });
 
   final List<SavedEntry> entries;
@@ -524,9 +631,19 @@ class _CompareBody extends StatelessWidget {
   final GlobalKey contentKey;
   final Widget? charts;
 
-  /// [charts] take all the height under the names, instead of scrolling
-  /// at their own: one chart, filling the view.
-  final bool fill;
+  /// The chart taken out of [charts] to fill the view, its picture's
+  /// [RepaintBoundary] ([aloneKey]), and the card it comes from among them
+  /// ([aloneFrom]).
+  final Widget? alone;
+  final GlobalKey aloneKey;
+  final GlobalKey? aloneFrom;
+
+  /// How far [alone] is from its place among the others (0) to filling the
+  /// view (1), and how much bigger than at 0 the view is by now: [charts]
+  /// stay as they were laid out at 0 ([gridKey]'s box), in the middle.
+  final double growth;
+  final Size grown;
+  final GlobalKey gridKey;
 
   static const _labelWidth = 150.0;
   static const _minColumn = 150.0;
@@ -637,14 +754,31 @@ class _CompareBody extends StatelessWidget {
                 ),
           ]),
         );
-        Widget body = fill && charts != null
+        Widget body = charts != null
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   RepaintBoundary(key: namesKey, child: header),
-                  const SizedBox(height: AppSpacing.lg),
                   Expanded(
-                    child: RepaintBoundary(key: contentKey, child: charts),
+                    child: _ChartStage(
+                      // Its own layer, so a picture of it has all of it:
+                      // what's scrolled out of sight too.
+                      grid: SingleChildScrollView(
+                        child: RepaintBoundary(
+                          key: contentKey,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: AppSpacing.lg),
+                            child: charts,
+                          ),
+                        ),
+                      ),
+                      gridKey: gridKey,
+                      alone: alone,
+                      aloneKey: aloneKey,
+                      aloneFrom: aloneFrom,
+                      growth: growth,
+                      grown: grown,
+                    ),
                   ),
                 ],
               )
@@ -665,34 +799,28 @@ class _CompareBody extends StatelessWidget {
                     // scrolled out of sight too.
                     child: RepaintBoundary(
                       key: contentKey,
-                      child: switch (charts) {
-                        final charts? => Padding(
-                          padding: const EdgeInsets.only(top: AppSpacing.lg),
-                          child: charts,
-                        ),
-                        null => Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            section('SETUP'),
-                            for (final f in _shownFacts(entries)) factRow(f),
-                            section('RESULTS'),
-                            for (final m in _shownMeasures(entries))
-                              row(Text(m.label, style: context.text.small), [
-                                for (final (i, e) in entries.indexed)
-                                  _MeasureCell(
-                                    measure: m,
-                                    value: m.value(e),
-                                    change: i == baseline || m.better == null
-                                        ? null
-                                        : _change(
-                                            m.value(e),
-                                            m.value(entries[baseline]),
-                                          ),
-                                  ),
-                              ]),
-                          ],
-                        ),
-                      },
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          section('SETUP'),
+                          for (final f in _shownFacts(entries)) factRow(f),
+                          section('RESULTS'),
+                          for (final m in _shownMeasures(entries))
+                            row(Text(m.label, style: context.text.small), [
+                              for (final (i, e) in entries.indexed)
+                                _MeasureCell(
+                                  measure: m,
+                                  value: m.value(e),
+                                  change: i == baseline || m.better == null
+                                      ? null
+                                      : _change(
+                                          m.value(e),
+                                          m.value(entries[baseline]),
+                                        ),
+                                ),
+                            ]),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -709,6 +837,83 @@ class _CompareBody extends StatelessWidget {
       },
     );
   }
+}
+
+/// The charts under the runs' names: their [grid], and over it the chart
+/// taken out of it ([alone]) on its way to filling the view — from its card
+/// in the grid ([aloneFrom]) at [growth] 0, to everything under the names
+/// at 1 — while the grid fades behind it.
+///
+/// The view grows around this (by [grown] so far) as the chart does. The
+/// grid doesn't: it keeps the size it had before, in the middle — where it
+/// already was, the view growing evenly around its center — so its charts
+/// aren't laid out again, it stays scrolled where it was, and the chart
+/// goes back to exactly where it came from.
+class _ChartStage extends StatelessWidget {
+  const _ChartStage({
+    required this.grid,
+    required this.gridKey,
+    required this.alone,
+    required this.aloneKey,
+    required this.aloneFrom,
+    required this.growth,
+    required this.grown,
+  });
+
+  final Widget grid;
+  final GlobalKey gridKey;
+  final Widget? alone;
+  final GlobalKey aloneKey;
+  final GlobalKey? aloneFrom;
+  final double growth;
+  final Size grown;
+
+  /// [aloneFrom]'s card in the grid's box, as last laid out.
+  Rect? _cardInGrid() {
+    final grid = gridKey.currentContext?.findRenderObject();
+    final card = aloneFrom?.currentContext?.findRenderObject();
+    if (grid is! RenderBox || card is! RenderBox) return null;
+    if (!card.attached || !card.hasSize) return null;
+    return card.localToGlobal(Offset.zero, ancestor: grid) & card.size;
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final stage = constraints.biggest;
+      final gridAt = Offset(grown.width / 2, grown.height / 2);
+      // Under the names, with the gap the grid leaves there.
+      final whole = Rect.fromLTRB(0, AppSpacing.lg, stage.width, stage.height);
+      final from = _cardInGrid()?.shift(gridAt);
+      return Stack(
+        children: [
+          Positioned(
+            left: gridAt.dx,
+            top: gridAt.dy,
+            width: stage.width - grown.width,
+            height: stage.height - grown.height,
+            // Gone once the chart covers it; never clicked through it.
+            child: Offstage(
+              offstage: alone != null && growth >= 1,
+              child: IgnorePointer(
+                ignoring: alone != null,
+                child: Opacity(
+                  opacity: alone == null ? 1 : 1 - growth,
+                  child: KeyedSubtree(key: gridKey, child: grid),
+                ),
+              ),
+            ),
+          ),
+          if (alone case final alone?)
+            Positioned.fromRect(
+              rect: Rect.lerp(from ?? whole, whole, growth)!,
+              // Its own layer: the picture of the chart alone.
+              child: RepaintBoundary(key: aloneKey, child: alone),
+            ),
+        ],
+      );
+    },
+  );
 }
 
 /// The runs' names, kept at the top while the table scrolls under them.

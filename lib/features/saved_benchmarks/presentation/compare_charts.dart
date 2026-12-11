@@ -231,8 +231,7 @@ List<CompareChart> _chatCharts(List<SavedBenchmark> runs) {
 }
 
 /// [charts] in a grid, two across when there's room, each run drawn in its
-/// color (the run headers above are the legend) — or, with [expanded], that
-/// one chart alone, filling the space it's given.
+/// color (the run headers above are the legend).
 class CompareCharts extends StatelessWidget {
   const CompareCharts({
     super.key,
@@ -240,8 +239,8 @@ class CompareCharts extends StatelessWidget {
     required this.names,
     required this.colors,
     this.hidden = const {},
-    this.expanded,
     this.onExpand,
+    this.cardKeys,
   });
 
   final List<CompareChart> charts;
@@ -254,29 +253,81 @@ class CompareCharts extends StatelessWidget {
   /// colors, and the axes fit them.
   final Set<int> hidden;
 
-  /// The chart (an index into [charts]) shown alone; null = all of them.
-  /// Alone, it takes its parent's height, which must be bounded.
-  final int? expanded;
+  /// Asks for a chart (an index into [charts]) to be shown alone; without
+  /// it the charts have no button for that.
+  final ValueChanged<int>? onExpand;
 
-  /// Asks for a chart to be shown alone, or (null) for all of them back;
-  /// without it the charts have no button for that.
-  final ValueChanged<int?>? onExpand;
+  /// A key per chart, on its card: where it is in the grid, for whoever
+  /// moves it out of there.
+  final List<GlobalKey>? cardKeys;
 
   /// Narrower than this, one chart per row.
   static const _twoAcross = 720.0;
 
-  Widget _card(BuildContext context, int index, {required bool alone}) {
-    final chart = charts[index];
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      const gap = AppSpacing.lg;
+      final width = constraints.maxWidth < _twoAcross
+          ? constraints.maxWidth
+          : (constraints.maxWidth - gap) / 2;
+      return Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: [
+          for (final (i, chart) in charts.indexed)
+            SizedBox(
+              key: cardKeys?[i],
+              width: width,
+              child: CompareChartCard(
+                chart: chart,
+                names: names,
+                colors: colors,
+                hidden: hidden,
+                onExpand: switch (onExpand) {
+                  null => null,
+                  final ask => () => ask(i),
+                },
+              ),
+            ),
+        ],
+      );
+    },
+  );
+}
+
+/// One [chart] of a comparison in its card: at the grid's height, or
+/// ([alone]) filling the height it's given.
+class CompareChartCard extends StatelessWidget {
+  const CompareChartCard({
+    super.key,
+    required this.chart,
+    required this.names,
+    required this.colors,
+    this.hidden = const {},
+    this.alone = false,
+    this.onExpand,
+  });
+
+  final CompareChart chart;
+  final List<String> names;
+  final List<Color> colors;
+  final Set<int> hidden;
+  final bool alone;
+
+  /// The corner button: this chart alone, or ([alone]) back with the
+  /// others.
+  final VoidCallback? onExpand;
+
+  @override
+  Widget build(BuildContext context) {
     final runs = chart.shown(hidden);
     return PerfChartCard(
       title: chart.title,
       unit: chart.unit,
       height: alone ? null : 180,
       expanded: alone,
-      onExpand: switch (onExpand) {
-        null => null,
-        final ask => () => ask(alone ? null : index),
-      },
+      onExpand: onExpand,
       child: runs.isEmpty
           // Only the hidden runs have this chart's data.
           ? Center(
@@ -288,29 +339,6 @@ class CompareCharts extends StatelessWidget {
           : chart.categories == null
           ? _Lines(chart: chart, runs: runs, names: names, colors: colors)
           : _Bars(chart: chart, runs: runs, names: names, colors: colors),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (expanded case final index? when index < charts.length) {
-      return _card(context, index, alone: true);
-    }
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const gap = AppSpacing.lg;
-        final width = constraints.maxWidth < _twoAcross
-            ? constraints.maxWidth
-            : (constraints.maxWidth - gap) / 2;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (var i = 0; i < charts.length; i++)
-              SizedBox(width: width, child: _card(context, i, alone: false)),
-          ],
-        );
-      },
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart' show DefaultMaterialLocalizations;
 import 'package:flutter/services.dart';
@@ -7,7 +9,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:syncfusion_flutter_charts/charts.dart';
 import 'package:zml_lab/core/theme/app_theme.dart';
 import 'package:zml_lab/core/widgets/widgets.dart';
+import 'package:zml_lab/features/perf/presentation/perf_charts.dart';
 import 'package:zml_lab/features/saved_benchmarks/domain/saved_entry.dart';
+import 'package:zml_lab/features/saved_benchmarks/presentation/compare_charts.dart';
 import 'package:zml_lab/features/saved_benchmarks/presentation/compare_view.dart';
 
 import 'fixtures/saved_runs.dart';
@@ -69,9 +73,34 @@ void main() {
     final small = tester.getSize(find.byType(SfCartesianChart).first);
     final panel = tester.getSize(find.byType(AppPanel));
 
-    // The second chart's button: that chart alone, the view grown to the
-    // window, the runs' names still above it.
+    // The second chart's button: the chart grows out of its place as the
+    // view grows to the window, the others fading behind it…
+    final from = tester.getRect(
+      find.ancestor(
+        of: find.text('Requests in flight'),
+        matching: find.byType(PerfChartCard),
+      ),
+    );
+    Rect alone() => tester.getRect(find.byType(CompareChartCard).last);
     await tester.tap(find.byIcon(AppIcons.fullscreen).at(1));
+    await tester.pump();
+    expect(alone(), from);
+    final sizes = <Size>[];
+    final panels = <double>[];
+    for (var i = 0; i < 40 && tester.binding.hasScheduledFrame; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      sizes.add(alone().size);
+      panels.add(tester.getSize(find.byType(AppPanel)).width);
+      expect(tester.takeException(), isNull);
+    }
+    expect(sizes.length, greaterThan(8), reason: 'not in one step');
+    for (var i = 1; i < sizes.length; i++) {
+      expect(sizes[i].width, greaterThanOrEqualTo(sizes[i - 1].width));
+      expect(sizes[i].height, greaterThanOrEqualTo(sizes[i - 1].height));
+      expect(panels[i], greaterThanOrEqualTo(panels[i - 1]));
+    }
+    expect(sizes.first.width, lessThan(from.width * 1.2));
+    // …to that chart alone, the runs' names still above it.
     await tester.pumpAndSettle();
     expect(find.byType(SfCartesianChart), findsOneWidget);
     expect(find.text('Requests in flight'), findsOneWidget);
@@ -88,11 +117,26 @@ void main() {
     );
     expect(tester.takeException(), isNull);
 
-    // Its button brings the others back.
+    // Its button brings the others back: it shrinks to where it came from.
     await tester.tap(find.byIcon(AppIcons.exitFullscreen));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 140));
+    final midway = alone().size;
+    expect(midway.width, inExclusiveRange(from.width, big.width));
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(alone().width, lessThan(midway.width));
     await tester.pumpAndSettle();
     expect(find.byType(SfCartesianChart), findsNWidgets(3));
     expect(tester.getSize(find.byType(AppPanel)), panel);
+    expect(
+      tester.getRect(
+        find.ancestor(
+          of: find.text('Requests in flight'),
+          matching: find.byType(PerfChartCard),
+        ),
+      ),
+      from,
+    );
 
     // So does Escape — which only then closes the view.
     await tester.tap(find.byIcon(AppIcons.fullscreen).first);
@@ -107,17 +151,81 @@ void main() {
     expect(find.text('Comparing 2 perf reports'), findsNothing);
   });
 
+  testWidgets('the picture of a chart that fills the window is that chart', (
+    tester,
+  ) async {
+    await _open(tester, _runs());
+    // What the copy button would put on the clipboard, in pixels.
+    Future<Size> picture() async {
+      final button = tester.widget<CopyImageButton>(
+        find.byType(CopyImageButton),
+      );
+      final image = await tester.runAsync(() async {
+        final codec = await ui.instantiateImageCodec(await button.pngBuilder());
+        return (await codec.getNextFrame()).image;
+      });
+      return Size(image!.width.toDouble(), image.height.toDouble());
+    }
+
+    Size part(String label) => tester.getSize(
+      find.byWidgetPredicate(
+        (w) => w is RepaintBoundary && '${w.key}'.contains(label),
+      ),
+    );
+
+    // All of them: the names over the whole grid.
+    expect(find.text('Copy graphs'), findsOneWidget);
+    final names = part('compare names');
+    final grid = part('compare content');
+    expect(
+      await picture(),
+      Size((names.width + 32) * 2, (names.height + grid.height + 32) * 2),
+    );
+
+    // One alone: the names over that chart, and none of the others.
+    await tester.tap(find.byIcon(AppIcons.fullscreen).at(1));
+    await tester.pumpAndSettle();
+    expect(find.text('Copy graph'), findsOneWidget);
+    expect(find.text('Copy graphs'), findsNothing);
+    final wide = part('compare names');
+    final chart = part('compare chart alone');
+    expect(chart, tester.getSize(find.byType(CompareChartCard).last));
+    expect(
+      await picture(),
+      Size(
+        (wide.width + 32) * 2,
+        (wide.height + AppSpacing.lg + chart.height + 32) * 2,
+      ),
+    );
+
+    // Back among the others: all of them again.
+    await tester.tap(find.byIcon(AppIcons.exitFullscreen));
+    await tester.pumpAndSettle();
+    expect(find.text('Copy graphs'), findsOneWidget);
+    expect(
+      await picture(),
+      Size((names.width + 32) * 2, (names.height + grid.height + 32) * 2),
+    );
+  });
+
   testWidgets('a click on a run takes it out of the charts, or back in', (
     tester,
   ) async {
     await _open(tester, _runs());
-    // What every chart draws, by run.
-    List<String> drawn() => [
-      for (final s
-          in tester.allRenderObjects
-              .whereType<CartesianSeriesRenderer<dynamic, dynamic>>())
-        s.name,
-    ]..sort();
+    // What every chart in sight draws, by run.
+    List<String> drawn() {
+      final names = <String>[];
+      void visit(RenderObject o) {
+        if (o is CartesianSeriesRenderer<dynamic, dynamic>) names.add(o.name);
+        o.visitChildren(visit);
+      }
+
+      for (final chart in find.byType(SfCartesianChart).evaluate()) {
+        visit(chart.renderObject!);
+      }
+      return names..sort();
+    }
+
     // The y axis' top label of the first chart (Throughput).
     double top() =>
         (tester
