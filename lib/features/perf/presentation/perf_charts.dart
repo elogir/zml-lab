@@ -189,8 +189,7 @@ class PerfSeriesChart extends StatelessWidget {
     }
     final label = context.text.monoSmall.copyWith(color: c.textFaint);
     final maxSec = series.last.elapsedMs / 1000.0;
-    // Ranges that move in steps, not with every live update (each change
-    // drops the hover readout — see ChartTrackball).
+    // Ranges that move in steps, not with every live update.
     final step = niceTimeStep(maxSec);
     final maxY = series.map(value).fold(0.0, math.max);
     final maxima = Offset((maxSec / step).ceil() * step, stableAxisMax(maxY));
@@ -202,7 +201,8 @@ class PerfSeriesChart extends StatelessWidget {
       duration: _rescale,
       curve: Curves.easeOut,
       builder: (context, max, _) => ChartTrackball(
-        builder: (context, trackball) => SfCartesianChart(
+        xLabel: (x) => '${chartNumber(x)}s',
+        child: SfCartesianChart(
           backgroundColor: const Color(0x00000000),
           plotAreaBorderWidth: 0,
           margin: EdgeInsets.zero,
@@ -224,7 +224,6 @@ class PerfSeriesChart extends StatelessWidget {
             majorTickLines: const MajorTickLines(size: 0),
             majorGridLines: MajorGridLines(width: 0.5, color: c.borderMuted),
           ),
-          trackballBehavior: trackball,
           // No animation: shown as is, live or finished (see ChartTrackball).
           series: <CartesianSeries<PerfSeriesPoint, double>>[
             if (stepped) ...[
@@ -299,7 +298,8 @@ class PerfHistogramChart extends StatelessWidget {
     }
     final label = context.text.monoSmall.copyWith(color: c.textFaint);
     return ChartTrackball(
-      builder: (context, trackball) => SfCartesianChart(
+      xLabel: (x) => '${chartNumber(x)}ms',
+      child: SfCartesianChart(
         backgroundColor: const Color(0x00000000),
         plotAreaBorderWidth: 0,
         margin: EdgeInsets.zero,
@@ -316,7 +316,6 @@ class PerfHistogramChart extends StatelessWidget {
           majorTickLines: const MajorTickLines(size: 0),
           majorGridLines: MajorGridLines(width: 0.5, color: c.borderMuted),
         ),
-        trackballBehavior: trackball,
         series: <CartesianSeries<_Bin, double>>[
           ColumnSeries<_Bin, double>(
             dataSource: bins,

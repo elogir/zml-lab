@@ -339,8 +339,8 @@ class _Lines extends StatelessWidget {
       width: 6,
     );
     return ChartTrackball(
-      grouped: true,
-      builder: (context, trackball) => SfCartesianChart(
+      xLabel: (x) => chart.xFormat.replaceFirst('{value}', chartNumber(x)),
+      child: SfCartesianChart(
         backgroundColor: const Color(0x00000000),
         plotAreaBorderWidth: 0,
         margin: EdgeInsets.zero,
@@ -364,7 +364,6 @@ class _Lines extends StatelessWidget {
           majorTickLines: const MajorTickLines(size: 0),
           majorGridLines: look.grid,
         ),
-        trackballBehavior: trackball,
         series: <CartesianSeries<(double, double), double>>[
           for (final i in chart.drawn)
             if (chart.stepped)
@@ -406,8 +405,9 @@ class _Bars extends StatelessWidget {
     final look = _chrome(context);
     final categories = chart.categories!;
     return ChartTrackball(
-      grouped: true,
-      builder: (context, trackball) => SfCartesianChart(
+      // A category axis counts its categories from 0.
+      xLabel: (x) => categories.elementAtOrNull(x.round()) ?? '',
+      child: SfCartesianChart(
         backgroundColor: const Color(0x00000000),
         plotAreaBorderWidth: 0,
         margin: EdgeInsets.zero,
@@ -425,7 +425,6 @@ class _Bars extends StatelessWidget {
           majorTickLines: const MajorTickLines(size: 0),
           majorGridLines: look.grid,
         ),
-        trackballBehavior: trackball,
         series: <CartesianSeries<(double, double), String>>[
           for (final i in chart.drawn)
             ColumnSeries<(double, double), String>(

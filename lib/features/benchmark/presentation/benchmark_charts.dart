@@ -167,8 +167,7 @@ class _ThroughputChart extends StatelessWidget {
     }
     final label = context.text.monoSmall.copyWith(color: c.textFaint);
     final maxSec = samples.last.elapsedMs / 1000.0;
-    // Ranges that move in steps, not with every live update (each change
-    // drops the hover readout — see ChartTrackball).
+    // Ranges that move in steps, not with every live update.
     final step = _niceStep(maxSec);
     final maxY = samples.map(value).fold(0.0, math.max);
     final maxima = Offset((maxSec / step).ceil() * step, stableAxisMax(maxY));
@@ -180,7 +179,8 @@ class _ThroughputChart extends StatelessWidget {
       duration: const Duration(milliseconds: 250),
       curve: Curves.easeOut,
       builder: (context, max, _) => ChartTrackball(
-        builder: (context, trackball) => SfCartesianChart(
+        xLabel: (x) => '${chartNumber(x)}s',
+        child: SfCartesianChart(
           backgroundColor: const Color(0x00000000),
           plotAreaBorderWidth: 0,
           margin: EdgeInsets.zero,
@@ -204,7 +204,6 @@ class _ThroughputChart extends StatelessWidget {
             majorTickLines: const MajorTickLines(size: 0),
             majorGridLines: MajorGridLines(width: 0.5, color: c.borderMuted),
           ),
-          trackballBehavior: trackball,
           series: <CartesianSeries<BenchmarkSample, double>>[
             AreaSeries<BenchmarkSample, double>(
               dataSource: samples,
