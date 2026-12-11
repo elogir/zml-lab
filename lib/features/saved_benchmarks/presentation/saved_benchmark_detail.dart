@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/util/format.dart';
+import '../../../core/util/image_clipboard.dart';
+import '../../../core/util/snapshot.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../models/benchmark.dart';
 import '../../../models/run_meta.dart';
@@ -53,6 +55,53 @@ class _DetailViewState extends ConsumerState<_DetailView> {
   late SavedBenchmark _b = widget.benchmark;
   _DetailTab _tab = _DetailTab.responses;
 
+  /// Around the charts, for Copy graphs' picture of them.
+  final _chartsKey = GlobalKey(debugLabel: 'saved benchmark charts');
+
+  /// What's shown and the switch between the two, with the Charts view's
+  /// Copy graphs.
+  Widget _tabs(SavedBenchmark b) {
+    final c = context.colors;
+    return Row(
+      children: [
+        SectionLabel(_tab == _DetailTab.charts ? 'Charts' : 'Responses'),
+        if (_tab == _DetailTab.responses) ...[
+          const SizedBox(width: AppSpacing.sm),
+          Text('${b.requests.length}', style: context.text.smallMuted),
+        ],
+        const Spacer(),
+        // Only offer the charts tab when there's a time-series to plot
+        // (older saved runs predate sampling).
+        if (b.samples.length >= 2) ...[
+          if (_tab == _DetailTab.charts && canCopyImages) ...[
+            CopyImageButton(
+              label: 'Copy graphs',
+              pngBuilder: () =>
+                  snapshotPng([_chartsKey], background: c.surface),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+          ],
+          SegmentedControl<_DetailTab>(
+            value: _tab,
+            onChanged: (v) => setState(() => _tab = v),
+            options: const [
+              SegmentOption(
+                value: _DetailTab.responses,
+                label: 'Responses',
+                icon: AppIcons.grid,
+              ),
+              SegmentOption(
+                value: _DetailTab.charts,
+                label: 'Charts',
+                icon: AppIcons.chart,
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
   Future<void> _editDetails() async {
     final b = _b;
     final repo = ref.read(savedBenchmarkRepositoryProvider);
@@ -72,9 +121,10 @@ class _DetailViewState extends ConsumerState<_DetailView> {
     final c = context.colors;
     final b = _b;
 
+    // As large as a saved perf report's popup.
     final size = MediaQuery.sizeOf(context);
-    final width = (size.width * 0.62).clamp(480.0, 1100.0);
-    final height = (size.height * 0.72).clamp(380.0, 900.0);
+    final width = (size.width * 0.68).clamp(520.0, 1160.0);
+    final height = (size.height * 0.8).clamp(420.0, 960.0);
 
     return Center(
       child: Padding(
@@ -144,105 +194,117 @@ class _DetailViewState extends ConsumerState<_DetailView> {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                _Stats(
-                  benchmark: b,
-                  copyText: renderResult(
-                    ref.watch(
-                      settingsControllerProvider.select(
-                        (s) => s.benchCopyTemplate,
-                      ),
-                    ),
-                    BenchmarkResult.fromSaved(b),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                AppPanel(
-                  color: c.surfaceMuted,
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: AppSelectionArea(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '>',
-                          style: context.text.monoSmall.copyWith(
-                            color: c.statusRunning,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: Text(
-                            b.prompt,
-                            style: context.text.mono.copyWith(
-                              color: c.textSecondary,
-                              height: 1.5,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                Row(
-                  children: [
-                    SectionLabel(
-                      _tab == _DetailTab.charts ? 'Charts' : 'Responses',
-                    ),
-                    if (_tab == _DetailTab.responses) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      Text(
-                        '${b.requests.length}',
-                        style: context.text.smallMuted,
-                      ),
-                    ],
-                    const Spacer(),
-                    // Only offer the charts tab when there's a time-series to
-                    // plot (older saved runs predate sampling).
-                    if (b.samples.length >= 2)
-                      SegmentedControl<_DetailTab>(
-                        value: _tab,
-                        onChanged: (v) => setState(() => _tab = v),
-                        options: const [
-                          SegmentOption(
-                            value: _DetailTab.responses,
-                            label: 'Responses',
-                            icon: AppIcons.grid,
-                          ),
-                          SegmentOption(
-                            value: _DetailTab.charts,
-                            label: 'Charts',
-                            icon: AppIcons.chart,
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
+                // Everything under the title scrolls as one: the numbers and
+                // a long prompt make way for the responses or the charts,
+                // whose switch stays in reach at the top.
                 Expanded(
-                  child: _tab == _DetailTab.charts
-                      ? BenchmarkCharts(samples: b.samples)
-                      : b.requests.isEmpty
-                      ? Center(
-                          child: Text(
-                            'No responses saved',
-                            style: context.text.smallMuted,
+                  child: CustomScrollView(
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _Stats(
+                              benchmark: b,
+                              copyText: renderResult(
+                                ref.watch(
+                                  settingsControllerProvider.select(
+                                    (s) => s.benchCopyTemplate,
+                                  ),
+                                ),
+                                BenchmarkResult.fromSaved(b),
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.lg),
+                            _Prompt(b.prompt),
+                            const SizedBox(height: AppSpacing.lg),
+                          ],
+                        ),
+                      ),
+                      PinnedHeaderSliver(
+                        // Opaque: the content scrolls under it.
+                        child: ColoredBox(
+                          color: c.surface,
+                          child: Padding(
+                            padding: const EdgeInsets.only(
+                              bottom: AppSpacing.sm,
+                            ),
+                            child: _tabs(b),
+                          ),
+                        ),
+                      ),
+                      if (_tab == _DetailTab.charts)
+                        SliverToBoxAdapter(
+                          child: BenchmarkCharts(
+                            samples: b.samples,
+                            scrolls: false,
+                            snapshotKey: _chartsKey,
                           ),
                         )
-                      // Previews aren't selectable — click one to expand it;
-                      // selection lives in the popup with the full text.
-                      : ListView.separated(
-                          padding: EdgeInsets.zero,
+                      else if (b.requests.isEmpty)
+                        SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Center(
+                            child: Text(
+                              'No responses saved',
+                              style: context.text.smallMuted,
+                            ),
+                          ),
+                        )
+                      else
+                        // Previews aren't selectable — click one to expand
+                        // it; selection lives in the popup with the full
+                        // text.
+                        SliverList.separated(
                           itemCount: b.requests.length,
                           separatorBuilder: (_, _) =>
                               const SizedBox(height: AppSpacing.md),
                           itemBuilder: (context, i) =>
                               _Response(request: b.requests[i]),
                         ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The prompt the batch was sent, whole and selectable.
+class _Prompt extends StatelessWidget {
+  const _Prompt(this.prompt);
+
+  final String prompt;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return AppPanel(
+      color: c.surfaceMuted,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: AppSelectionArea(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '>',
+              style: context.text.monoSmall.copyWith(color: c.statusRunning),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                prompt,
+                style: context.text.mono.copyWith(
+                  color: c.textSecondary,
+                  height: 1.5,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

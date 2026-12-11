@@ -27,10 +27,15 @@ class BenchmarkCharts extends StatelessWidget {
     super.key,
     required this.samples,
     this.live = false,
+    this.scrolls = true,
     this.snapshotKey,
   });
 
   final List<BenchmarkSample> samples;
+
+  /// Whether the charts scroll on their own when they don't fit. False
+  /// where they sit in a view that already scrolls.
+  final bool scrolls;
 
   /// Put on a [RepaintBoundary] around both charts, for a picture of them
   /// (`snapshotPng`): all of them, whatever is scrolled into sight.
@@ -62,37 +67,36 @@ class BenchmarkCharts extends StatelessWidget {
     AppColors c,
     List<BenchmarkSample> samples,
   ) {
-    return SingleChildScrollView(
-      child: RepaintBoundary(
-        key: snapshotKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _ChartCard(
-              title: 'Aggregate throughput',
-              unit: 'tok/s',
-              height: 240,
-              child: _ThroughputChart(
-                samples: samples,
-                value: (s) => s.tps,
-                color: c.statusRunning,
-              ),
+    final charts = RepaintBoundary(
+      key: snapshotKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _ChartCard(
+            title: 'Aggregate throughput',
+            unit: 'tok/s',
+            height: 240,
+            child: _ThroughputChart(
+              samples: samples,
+              value: (s) => s.tps,
+              color: c.statusRunning,
             ),
-            const SizedBox(height: AppSpacing.lg),
-            _ChartCard(
-              title: 'Average per request',
-              unit: 'tok/s',
-              height: 240,
-              child: _ThroughputChart(
-                samples: samples,
-                value: (s) => s.avgTps,
-                color: c.accent,
-              ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          _ChartCard(
+            title: 'Average per request',
+            unit: 'tok/s',
+            height: 240,
+            child: _ThroughputChart(
+              samples: samples,
+              value: (s) => s.avgTps,
+              color: c.accent,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
+    return scrolls ? SingleChildScrollView(child: charts) : charts;
   }
 }
 
