@@ -18,11 +18,9 @@ class ChartReading {
   final String name;
   final Color color;
 
-  /// Null where the series has nothing: before its first point, after its
-  /// last, or between two bars.
-  final double? value;
+  final double value;
 
-  /// [value] as shown; a dash without one.
+  /// [value] as shown.
   final String text;
 }
 
@@ -37,18 +35,19 @@ class ChartReadout {
   final double x;
   final String header;
 
-  /// One per series, in the chart's order.
+  /// One per series that has a value there, in the chart's order. A series
+  /// has none before its first point, after its last, or between two bars.
   final List<ChartReading> readings;
 }
 
 /// The hover readout of the [child] chart: a line at the data point nearest
-/// the pointer, a dot where each series crosses it, and one box listing every
-/// series' value at that x.
+/// the pointer, a dot where each series crosses it, and one box listing the
+/// value at that x of every series that has one.
 ///
 /// The values are read off the chart's own series, each time it paints, so:
 ///  - series sampled at different x all show — a line reads between its two
 ///    neighbouring points, a stepped one holds its last, bars only on their
-///    own category;
+///    own category; a series that hasn't started or is over is left out;
 ///  - the box always shows, however high or low the points are;
 ///  - a live chart updates under a resting pointer.
 ///
@@ -126,7 +125,6 @@ class ChartTrackballState extends State<ChartTrackball> {
             header: t.monoSmall.copyWith(color: c.textSecondary),
             name: t.small.copyWith(color: c.textSecondary),
             value: t.monoSmall.copyWith(color: c.textPrimary),
-            missing: t.monoSmall.copyWith(color: c.textFaint),
             direction: Directionality.maybeOf(context) ?? TextDirection.ltr,
             scaler:
                 MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling,
@@ -142,6 +140,7 @@ class ChartTrackballState extends State<ChartTrackball> {
 class _Hit {
   const _Hit({
     required this.readout,
+    required this.named,
     required this.plot,
     required this.pointer,
     required this.lineX,
@@ -149,6 +148,10 @@ class _Hit {
   });
 
   final ChartReadout readout;
+
+  /// Whether each value goes with its series' name: a chart of one series
+  /// needs none.
+  final bool named;
   final Rect plot;
   final Offset pointer;
   final double lineX;
@@ -332,23 +335,27 @@ _Hit? _read(
       final (i, px) = _nearest(s, n, false, lineX);
       if ((px - lineX).abs() <= 0.5 && !y(i).isNaN) value = y(i);
     }
+    // Nothing there (not started, or over): not listed.
+    if (value == null) continue;
     final color = _colorOf(s) ?? const Color(0xFF808080);
     readings.add(
       ChartReading(
         name: s.name,
         color: color,
         value: value,
-        text: value == null ? '–' : yLabel(value),
+        text: yLabel(value),
       ),
     );
-    if (value == null || s is ColumnSeriesRenderer) continue;
+    if (s is ColumnSeriesRenderer) continue;
     final at = Offset(lineX, s.pointToPixelY(x, value));
     if (area.inflate(1).contains(at)) {
       dots.add((MatrixUtils.transformPoint(toBox, at), color));
     }
   }
+  if (readings.isEmpty) return null;
   return _Hit(
     readout: ChartReadout(x: x, header: xLabel(x), readings: readings),
+    named: all.length > 1,
     plot: MatrixUtils.transformRect(toBox, area),
     pointer: MatrixUtils.transformPoint(toBox, local),
     lineX: MatrixUtils.transformPoint(toBox, Offset(lineX, 0)).dx,
@@ -365,7 +372,6 @@ class _ReadoutPainter extends CustomPainter {
     required this.header,
     required this.name,
     required this.value,
-    required this.missing,
     required this.direction,
     required this.scaler,
   }) : super(repaint: repaint);
@@ -376,7 +382,6 @@ class _ReadoutPainter extends CustomPainter {
   final TextStyle header;
   final TextStyle name;
   final TextStyle value;
-  final TextStyle missing;
   final TextDirection direction;
   final TextScaler scaler;
 
@@ -415,13 +420,9 @@ class _ReadoutPainter extends CustomPainter {
         ..drawCircle(at, 3, Paint()..color = color);
     }
 
-    // One series needs no name beside its value.
-    final named = h.readout.readings.length > 1;
+    final named = h.named;
     final head = _text(h.readout.header, header);
-    final values = [
-      for (final r in h.readout.readings)
-        _text(r.text, r.value == null ? missing : value),
-    ];
+    final values = [for (final r in h.readout.readings) _text(r.text, value)];
     final valueWidth = values.fold(0.0, (w, p) => math.max(w, p.width));
     // Beside the line, on its roomier side: long names shorten to fit there
     // rather than have the box cover the line.

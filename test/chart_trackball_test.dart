@@ -144,12 +144,10 @@ void main() {
     expect(_readout(tester), isNull);
   });
 
-  testWidgets('a series that ended shows a dash, not a made-up value', (
-    tester,
-  ) async {
+  testWidgets('a series that ended is left out', (tester) async {
     final long = [for (var i = 0; i <= 10; i++) (i * 10.0, 50.0)];
     final short = [for (var i = 0; i <= 4; i++) (i * 10.0, 20.0)];
-    await tester.pumpWidget(_chart([long, short]));
+    await tester.pumpWidget(_chart([short, long]));
     final plot = _plot(tester);
     final mouse = await _mouse(tester);
 
@@ -157,9 +155,18 @@ void main() {
     await tester.pump();
     final r = _readout(tester)!;
     expect(r.x, 80);
-    expect(r.readings[0].text, '50');
-    expect(r.readings[1].value, isNull);
-    expect(r.readings[1].text, '–');
+    // Only the one still running, under its own name and colour.
+    expect(r.readings.map((e) => (e.name, e.text, e.color)), [
+      ('run 1', '50', _colors[1]),
+    ]);
+
+    // Back where both have data: both.
+    await mouse.moveTo(Offset(plot.left + plot.width * 0.2, plot.center.dy));
+    await tester.pump();
+    expect(_readout(tester)!.readings.map((e) => (e.name, e.text)), [
+      ('run 0', '20'),
+      ('run 1', '50'),
+    ]);
   });
 
   testWidgets('points at the very top and bottom of the plot read too', (
@@ -362,7 +369,9 @@ void main() {
       Offset(plots[0].left + plots[0].width * 0.9, plots[0].center.dy),
     );
     await tester.pump();
-    expect(shown().readings.map((e) => e.text), ['1000', '–']);
+    expect(shown().readings.map((e) => (e.name, e.text)), [
+      ('first run', '1000'),
+    ]);
 
     // The bars: the category by name, both runs.
     await mouse.moveTo(plots[1].center);
