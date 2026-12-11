@@ -59,16 +59,17 @@ class AppCard extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
 
-  /// If set, a check box appears in the top-right corner on hover (left of
+  /// If set, a check box appears in the top-right corner on hover (right of
   /// the other buttons) to toggle [selected]; a selected card keeps it
-  /// showing, ticked, in place of [topRight].
+  /// showing there, ticked, in place of [topRight].
   final VoidCallback? onSelect;
 
   /// If set, a duplicate button appears in the top-right corner on hover
   /// (left of the delete button).
   final VoidCallback? onDuplicate;
 
-  /// If set, a delete button appears in the top-right corner on hover.
+  /// If set, a delete button appears in the top-right corner on hover (left
+  /// of the check box).
   final VoidCallback? onDelete;
 
   /// Metadata pinned to the top-right corner (e.g. a timestamp) while idle —
@@ -128,7 +129,6 @@ class AppCard extends StatelessWidget {
                     child: showActions
                         ? Row(
                             children: [
-                              ?select,
                               if (onDuplicate != null)
                                 AppIconButton(
                                   icon: AppIcons.copy,
@@ -144,6 +144,10 @@ class AppCard extends StatelessWidget {
                                   hoverColor: c.statusFailed,
                                   onPressed: onDelete,
                                 ),
+                              // Last, in the corner: where a selected
+                              // card keeps it while idle, so it doesn't
+                              // move under the pointer.
+                              ?select,
                             ],
                           )
                         : identical(idle, select)
