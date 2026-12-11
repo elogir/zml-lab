@@ -131,7 +131,7 @@ void main() {
 
     await tester.tap(find.widgetWithText(AppButton, 'Compare'));
     await tester.pumpAndSettle();
-    expect(find.text('Compare 2 perf reports'), findsOneWidget);
+    expect(find.text('Comparing 2 perf reports'), findsOneWidget);
     // It opens on the charts; the table is the other view.
     expect(find.text('TTFT percentiles'), findsOneWidget);
     // Each view copies what it shows: the charts as a picture.
@@ -161,8 +161,14 @@ void main() {
     expect(decoded!.width, (sizes[0].width + 32) * 2);
     expect(decoded.height, (sizes[0].height + sizes[1].height + 32) * 2);
 
+    // Switching views moves neither the title nor the switch, though the
+    // views don't have the same buttons.
+    final titleAt = tester.getTopLeft(find.text('Comparing 2 perf reports'));
+    final switchAt = tester.getRect(find.text('Table'));
     await tester.tap(find.text('Table'));
     await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('Comparing 2 perf reports')), titleAt);
+    expect(tester.getRect(find.text('Table')), switchAt);
     // The table as text, or as a picture too.
     expect(find.text('Copy table'), findsOneWidget);
     expect(find.text('Copy image'), picture);

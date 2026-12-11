@@ -369,45 +369,18 @@ class _CompareViewState extends State<_CompareView> {
                     Icon(AppIcons.compare, size: 15, color: c.textSecondary),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Compare ${entries.length} '
-                            '${kind == SavedKind.perf ? 'perf reports' : 'chat benchmarks'}',
-                            style: context.text.bodyStrong,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _tab == _CompareTab.charts
-                                ? 'Each run is drawn in the color beside '
-                                      'its name.'
-                                : 'Changes are against the baseline — click '
-                                      'a run\'s name to make it the baseline.',
-                            style: context.text.smallMuted,
-                          ),
-                        ],
+                      child: Text(
+                        'Comparing ${entries.length} '
+                        '${kind == SavedKind.perf ? 'perf reports' : 'chat benchmarks'}',
+                        style: context.text.bodyStrong,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (_charts.isNotEmpty) ...[
-                      SegmentedControl<_CompareTab>(
-                        value: _tab,
-                        onChanged: (v) => setState(() => _tab = v),
-                        options: const [
-                          SegmentOption(
-                            value: _CompareTab.charts,
-                            label: 'Charts',
-                            icon: AppIcons.chart,
-                          ),
-                          SegmentOption(
-                            value: _CompareTab.table,
-                            label: 'Table',
-                            icon: AppIcons.table,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                    ],
+                    const SizedBox(width: AppSpacing.sm),
+                    // What each view copies comes first, the switch after
+                    // it: the views have different buttons, and this way
+                    // the switch doesn't move from under the pointer.
                     // The view as a picture, to paste where a table of
                     // text won't do.
                     if (canCopyImages) ...[
@@ -427,6 +400,25 @@ class _CompareViewState extends State<_CompareView> {
                       CopyButton(
                         text: compareMarkdown(entries, _baseline),
                         label: 'Copy table',
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
+                    if (_charts.isNotEmpty) ...[
+                      SegmentedControl<_CompareTab>(
+                        value: _tab,
+                        onChanged: (v) => setState(() => _tab = v),
+                        options: const [
+                          SegmentOption(
+                            value: _CompareTab.charts,
+                            label: 'Charts',
+                            icon: AppIcons.chart,
+                          ),
+                          SegmentOption(
+                            value: _CompareTab.table,
+                            label: 'Table',
+                            icon: AppIcons.table,
+                          ),
+                        ],
                       ),
                       const SizedBox(width: AppSpacing.sm),
                     ],
