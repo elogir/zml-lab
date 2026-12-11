@@ -149,25 +149,44 @@ void main() {
     expect(formatWhen(DateTime(2025, 3, 4), now: now), 'Mar 4, 2025');
   });
 
-  test('the copied comparison shows changes against the baseline', () {
+  test('the copied comparison is a Markdown table of changes against the '
+      'baseline', () {
     final runs = [entries[0], entries[1]];
-    final text = compareText(runs, 0);
-    final throughput = text
-        .split('\n')
-        .firstWhere((l) => l.startsWith('Throughput'));
-    expect(throughput, contains('3000.0 tok/s'));
-    expect(throughput, contains('500.0 tok/s (−83.3%)'));
-    final ttft = text.split('\n').firstWhere((l) => l.startsWith('TTFT p50'));
-    expect(ttft, contains('400 ms  '));
-    expect(ttft, contains('90 ms (−77.5%)'));
+    final lines = compareMarkdown(runs, 0).split('\n');
+    // A header of the runs' names, a separator, then a row per line; every
+    // row as wide as the others.
+    expect(lines[0], matches(r'^\|\s+\| qwen-c64\s+\| llama-local\s+\|$'));
+    expect(lines[1], matches(r'^\| -{3,} \| -{3,} \| -{3,} \|$'));
+    expect({for (final l in lines) l.length}, hasLength(1));
+    expect(lines.every((l) => '|'.allMatches(l).length == 4), isTrue);
+
+    final throughput = lines.firstWhere((l) => l.startsWith('| Throughput'));
+    expect(throughput, contains('| 3000.0 tok/s '));
+    expect(throughput, contains('| 500.0 tok/s (−83.3%) '));
+    final ttft = lines.firstWhere((l) => l.startsWith('| TTFT p50'));
+    expect(ttft, contains('| 400 ms '));
+    expect(ttft, contains('| 90 ms (−77.5%) '));
     // Against the other baseline, the first run carries the change.
     expect(
-      compareText(
+      compareMarkdown(
         runs,
         1,
-      ).split('\n').firstWhere((l) => l.startsWith('Throughput')),
+      ).split('\n').firstWhere((l) => l.startsWith('| Throughput')),
       contains('3000.0 tok/s (+500.0%)'),
     );
+  });
+
+  test('a copied cell stays one cell: no line break, no bare pipe', () {
+    final chat = ChatEntry(
+      chatBenchmark('a|b').copyWith(prompt: 'first line\n  second | third'),
+    );
+    final lines = compareMarkdown([chat, chat], 0).split('\n');
+    expect(lines[0], contains(r'a\|b'));
+    final prompt = lines.firstWhere((l) => l.startsWith('| Prompt'));
+    expect(prompt, contains(r'first line second \| third'));
+    // The separator's two cells plus the label's: three unescaped pipes
+    // close each row's cells, one opens it.
+    expect(RegExp(r'(?<!\\)\|').allMatches(prompt), hasLength(4));
   });
 
   test('selection: toggle, all of a group, and delete', () async {

@@ -263,12 +263,16 @@ List<_Measure> _shownMeasures(List<SavedEntry> entries) => [
     if (entries.any((e) => m.value(e) != null)) m,
 ];
 
-/// The comparison as aligned plain text, for Copy.
-String compareText(List<SavedEntry> entries, int baseline) {
+/// The comparison as a Markdown table, for Copy: a column per run, its
+/// cells padded so it also reads as plain text.
+String compareMarkdown(List<SavedEntry> entries, int baseline) {
+  // A cell is one line, and a `|` in it mustn't end it.
+  String cell(String s) =>
+      s.replaceAll(RegExp(r'\s*[\r\n]+\s*'), ' ').replaceAll('|', r'\|');
   final rows = <List<String>>[
-    ['', for (final e in entries) e.name],
+    ['', for (final e in entries) cell(e.name)],
     for (final f in _shownFacts(entries))
-      [f.label, for (final e in entries) f.text(e)],
+      [f.label, for (final e in entries) cell(f.text(e))],
     for (final m in _shownMeasures(entries))
       [
         m.label,
@@ -284,15 +288,19 @@ String compareText(List<SavedEntry> entries, int baseline) {
           },
       ],
   ];
+  // At least the three dashes of a separator cell.
   final widths = [
     for (var col = 0; col < rows.first.length; col++)
-      rows.map((r) => r[col].length).fold(0, math.max),
+      rows.map((r) => r[col].length).fold(3, math.max),
   ];
+  String line(List<String> cells) => [
+    '|',
+    for (final (col, c) in cells.indexed) ' ${c.padRight(widths[col])} |',
+  ].join();
   return [
-    for (final r in rows)
-      [
-        for (final (col, cell) in r.indexed) cell.padRight(widths[col]),
-      ].join('  ').trimRight(),
+    line(rows.first),
+    line([for (final w in widths) '-' * w]),
+    for (final r in rows.skip(1)) line(r),
   ].join('\n');
 }
 
@@ -394,7 +402,7 @@ class _CompareViewState extends State<_CompareView> {
                       const SizedBox(width: AppSpacing.sm),
                     ],
                     CopyButton(
-                      text: compareText(entries, _baseline),
+                      text: compareMarkdown(entries, _baseline),
                       label: 'Copy table',
                     ),
                     const SizedBox(width: AppSpacing.sm),
