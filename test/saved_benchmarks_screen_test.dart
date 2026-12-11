@@ -128,6 +128,10 @@ void main() {
     await tester.tap(find.widgetWithText(AppButton, 'Compare'));
     await tester.pumpAndSettle();
     expect(find.text('Compare 2 perf reports'), findsOneWidget);
+    // It opens on the charts; the table is the other view.
+    expect(find.text('TTFT percentiles'), findsOneWidget);
+    await tester.tap(find.text('Table'));
+    await tester.pumpAndSettle();
     // Oldest first: the local run (500 tok/s) is the baseline.
     expect(find.text('+500.0%'), findsOneWidget);
     expect(tester.takeException(), isNull);

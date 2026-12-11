@@ -14,7 +14,9 @@ import '../../../models/perf_report.dart';
 /// How long an axis takes to settle on a new range.
 const _rescale = Duration(milliseconds: 250);
 
-double _niceStep(double maxX) {
+/// A step giving ~5 ticks over a [maxX]-second axis, on round times (…, 5s,
+/// 10s, 30s, 1 min, …).
+double niceTimeStep(double maxX) {
   final target = maxX <= 0 ? 1.0 : maxX / 5.0;
   const steps = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1200];
   for (final s in steps) {
@@ -189,7 +191,7 @@ class PerfSeriesChart extends StatelessWidget {
     final maxSec = series.last.elapsedMs / 1000.0;
     // Ranges that move in steps, not with every live update (each change
     // drops the hover readout — see ChartTrackball).
-    final step = _niceStep(maxSec);
+    final step = niceTimeStep(maxSec);
     final maxY = series.map(value).fold(0.0, math.max);
     final maxima = Offset((maxSec / step).ceil() * step, stableAxisMax(maxY));
     // When a range steps up the plot rescales over a moment, not in one
@@ -259,76 +261,6 @@ class PerfSeriesChart extends StatelessWidget {
               ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Several finished runs' throughput over time, one line each — the
-/// Compare view's chart.
-class PerfCompareChart extends StatelessWidget {
-  const PerfCompareChart({super.key, required this.runs});
-
-  final List<({String name, Color color, List<PerfSeriesPoint> series})> runs;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final drawn = [
-      for (final r in runs)
-        if (r.series.length >= 2) r,
-    ];
-    if (drawn.isEmpty) {
-      return Center(
-        child: Text('No time series saved', style: context.text.smallMuted),
-      );
-    }
-    final label = context.text.monoSmall.copyWith(color: c.textFaint);
-    final maxSec = drawn
-        .map((r) => r.series.last.elapsedMs / 1000.0)
-        .fold(0.0, math.max);
-    final step = _niceStep(maxSec);
-    final maxY = drawn
-        .expand((r) => r.series)
-        .map((s) => s.tps)
-        .fold(0.0, math.max);
-    return ChartTrackball(
-      grouped: true,
-      builder: (context, trackball) => SfCartesianChart(
-        backgroundColor: const Color(0x00000000),
-        plotAreaBorderWidth: 0,
-        margin: EdgeInsets.zero,
-        primaryXAxis: NumericAxis(
-          minimum: 0,
-          maximum: (maxSec / step).ceil() * step,
-          interval: step,
-          labelFormat: '{value}s',
-          labelStyle: label,
-          axisLine: AxisLine(width: 0.5, color: c.borderMuted),
-          majorTickLines: const MajorTickLines(size: 0),
-          majorGridLines: MajorGridLines(width: 0.5, color: c.borderMuted),
-        ),
-        primaryYAxis: NumericAxis(
-          minimum: 0,
-          maximum: stableAxisMax(maxY),
-          labelStyle: label,
-          axisLine: const AxisLine(width: 0),
-          majorTickLines: const MajorTickLines(size: 0),
-          majorGridLines: MajorGridLines(width: 0.5, color: c.borderMuted),
-        ),
-        trackballBehavior: trackball,
-        series: <CartesianSeries<PerfSeriesPoint, double>>[
-          for (final r in drawn)
-            LineSeries<PerfSeriesPoint, double>(
-              dataSource: r.series,
-              name: r.name,
-              xValueMapper: (s, _) => s.elapsedMs / 1000.0,
-              yValueMapper: (s, _) => s.tps,
-              color: r.color,
-              width: 2,
-              animationDuration: 0,
-            ),
-        ],
       ),
     );
   }

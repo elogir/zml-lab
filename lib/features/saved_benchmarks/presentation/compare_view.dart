@@ -7,13 +7,13 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/util/format.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../models/perf_report.dart';
-import '../../perf/presentation/perf_charts.dart';
 import '../domain/saved_entry.dart';
+import 'compare_charts.dart';
 
-/// Opens [entries] (one kind, a few of them) side by side: their setup,
-/// their results against a baseline, and — perf runs — their throughput.
-/// Oldest first, so the baseline starts as the earliest run and the changes
-/// read as what came after it.
+/// Opens [entries] (one kind, a few of them) side by side: their charts
+/// overlaid, and a table of their setup and their results against a
+/// baseline. Oldest first, so the baseline starts as the earliest run and
+/// the changes read as what came after it.
 void showCompare(BuildContext context, List<SavedEntry> entries) {
   final ordered = entries.sortedBy((e) => e.createdAt);
   Navigator.of(context, rootNavigator: true).push(
@@ -311,9 +311,17 @@ class _CompareView extends StatefulWidget {
   State<_CompareView> createState() => _CompareViewState();
 }
 
+enum _CompareTab { charts, table }
+
 class _CompareViewState extends State<_CompareView> {
   /// The run the others are measured against.
   int _baseline = 0;
+
+  /// Empty when the runs saved nothing to plot: then there's only the table.
+  late final List<CompareChart> _charts = compareCharts(widget.entries);
+  late _CompareTab _tab = _charts.isEmpty
+      ? _CompareTab.table
+      : _CompareTab.charts;
 
   @override
   Widget build(BuildContext context) {
@@ -356,13 +364,35 @@ class _CompareViewState extends State<_CompareView> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Changes are against the baseline — click a '
-                            'run\'s name to make it the baseline.',
+                            _tab == _CompareTab.charts
+                                ? 'Each run is drawn in the color beside '
+                                      'its name.'
+                                : 'Changes are against the baseline — click '
+                                      'a run\'s name to make it the baseline.',
                             style: context.text.smallMuted,
                           ),
                         ],
                       ),
                     ),
+                    if (_charts.isNotEmpty) ...[
+                      SegmentedControl<_CompareTab>(
+                        value: _tab,
+                        onChanged: (v) => setState(() => _tab = v),
+                        options: const [
+                          SegmentOption(
+                            value: _CompareTab.charts,
+                            label: 'Charts',
+                            icon: AppIcons.chart,
+                          ),
+                          SegmentOption(
+                            value: _CompareTab.table,
+                            label: 'Table',
+                            icon: AppIcons.table,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
                     CopyButton(
                       text: compareText(entries, _baseline),
                       label: 'Copy table',
@@ -381,21 +411,11 @@ class _CompareViewState extends State<_CompareView> {
                     colors: colors,
                     baseline: _baseline,
                     onBaseline: (i) => setState(() => _baseline = i),
-                    chart: kind == SavedKind.perf
-                        ? PerfChartCard(
-                            title: 'Throughput',
-                            unit: 'tok/s',
-                            height: 220,
-                            child: PerfCompareChart(
-                              runs: [
-                                for (final (i, e) in entries.indexed)
-                                  (
-                                    name: e.name,
-                                    color: colors[i],
-                                    series: (e as PerfEntry).report.series,
-                                  ),
-                              ],
-                            ),
+                    charts: _tab == _CompareTab.charts
+                        ? CompareCharts(
+                            charts: _charts,
+                            names: [for (final e in entries) e.name],
+                            colors: colors,
                           )
                         : null,
                   ),
@@ -409,22 +429,23 @@ class _CompareViewState extends State<_CompareView> {
   }
 }
 
-/// The chart (perf runs) and the table under it, scrolling together; the
-/// runs' names stay pinned at the top so every column keeps its name.
+/// The runs' [charts], or (null) the table of their setup and results,
+/// scrolling under the runs' names: pinned at the top, they're the charts'
+/// legend and the table's column heads.
 class _CompareBody extends StatelessWidget {
   const _CompareBody({
     required this.entries,
     required this.colors,
     required this.baseline,
     required this.onBaseline,
-    this.chart,
+    this.charts,
   });
 
   final List<SavedEntry> entries;
   final List<Color> colors;
   final int baseline;
   final ValueChanged<int> onBaseline;
-  final Widget? chart;
+  final Widget? charts;
 
   static const _labelWidth = 150.0;
   static const _minColumn = 150.0;
@@ -434,13 +455,18 @@ class _CompareBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
 
+    // Over the charts the names are only a legend: no column of row labels
+    // to clear, no baseline to pick.
+    final table = charts == null;
+    final labelWidth = table ? _labelWidth : 0.0;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final column = math.max(
           _minColumn,
-          (constraints.maxWidth - _labelWidth) / entries.length,
+          (constraints.maxWidth - labelWidth) / entries.length,
         );
-        final total = _labelWidth + column * entries.length;
+        final total = labelWidth + column * entries.length;
 
         Widget row(Widget label, List<Widget> cells, {bool header = false}) =>
             Container(
@@ -453,7 +479,7 @@ class _CompareBody extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SizedBox(
-                      width: _labelWidth,
+                      width: labelWidth,
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: label,
@@ -467,7 +493,7 @@ class _CompareBody extends StatelessWidget {
                           vertical: 6,
                         ),
                         alignment: Alignment.centerLeft,
-                        color: i == baseline ? c.surfaceMuted : null,
+                        color: table && i == baseline ? c.surfaceMuted : null,
                         child: cell,
                       ),
                   ],
@@ -509,20 +535,15 @@ class _CompareBody extends StatelessWidget {
               _RunHeader(
                 entry: e,
                 color: colors[i],
-                baseline: i == baseline,
-                onTap: () => onBaseline(i),
+                baseline: table && i == baseline,
+                onTap: table ? () => onBaseline(i) : null,
               ),
           ]),
         );
         Widget body = CustomScrollView(
+          // Each view starts at its top.
+          key: ValueKey(charts != null),
           slivers: [
-            if (chart case final chart?)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-                  child: chart,
-                ),
-              ),
             SliverPersistentHeader(
               pinned: true,
               delegate: _PinnedHeader(
@@ -531,27 +552,38 @@ class _CompareBody extends StatelessWidget {
                 child: header,
               ),
             ),
-            SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  section('SETUP'),
-                  for (final f in _shownFacts(entries)) factRow(f),
-                  section('RESULTS'),
-                  for (final m in _shownMeasures(entries))
-                    row(Text(m.label, style: context.text.small), [
-                      for (final (i, e) in entries.indexed)
-                        _MeasureCell(
-                          measure: m,
-                          value: m.value(e),
-                          change: i == baseline || m.better == null
-                              ? null
-                              : _change(m.value(e), m.value(entries[baseline])),
-                        ),
-                    ]),
-                ],
+            if (charts case final charts?)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.lg),
+                  child: charts,
+                ),
+              )
+            else
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    section('SETUP'),
+                    for (final f in _shownFacts(entries)) factRow(f),
+                    section('RESULTS'),
+                    for (final m in _shownMeasures(entries))
+                      row(Text(m.label, style: context.text.small), [
+                        for (final (i, e) in entries.indexed)
+                          _MeasureCell(
+                            measure: m,
+                            value: m.value(e),
+                            change: i == baseline || m.better == null
+                                ? null
+                                : _change(
+                                    m.value(e),
+                                    m.value(entries[baseline]),
+                                  ),
+                          ),
+                      ]),
+                  ],
+                ),
               ),
-            ),
           ],
         );
         // Too many runs for the width: the whole view scrolls sideways
@@ -596,8 +628,8 @@ class _PinnedHeader extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(_PinnedHeader old) => true;
 }
 
-/// A run's column head: its color (the chart's line), name and where it
-/// ran; a click makes it the baseline.
+/// A run's column head: its color (the charts' line and bars), name and
+/// when it ran; with [onTap], a click makes it the baseline.
 class _RunHeader extends StatelessWidget {
   const _RunHeader({
     required this.entry,
@@ -609,49 +641,55 @@ class _RunHeader extends StatelessWidget {
   final SavedEntry entry;
   final Color color;
   final bool baseline;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     return HoverRegion(
       onTap: onTap,
-      builder: (context, hovered) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 9,
-                height: 9,
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(2),
+      cursor: onTap == null
+          ? SystemMouseCursors.basic
+          : SystemMouseCursors.click,
+      builder: (context, over) {
+        final hovered = over && onTap != null;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  entry.name,
-                  style: context.text.bodyStrong,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    entry.name,
+                    style: context.text.bodyStrong,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 3),
-          Text(
-            baseline
-                ? 'baseline'
-                : (hovered ? 'make baseline' : formatWhen(entry.createdAt)),
-            style: context.text.smallMuted.copyWith(
-              color: baseline || hovered ? c.accent : null,
+              ],
             ),
-          ),
-        ],
-      ),
+            const SizedBox(height: 3),
+            Text(
+              baseline
+                  ? 'baseline'
+                  : (hovered ? 'make baseline' : formatWhen(entry.createdAt)),
+              style: context.text.smallMuted.copyWith(
+                color: baseline || hovered ? c.accent : null,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
