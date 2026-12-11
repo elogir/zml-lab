@@ -11,6 +11,7 @@ export 'app_scroll_behavior.dart';
 export 'app_menu_button.dart';
 export 'app_search_field.dart';
 export 'app_text_field.dart';
+export 'app_tooltip.dart';
 export 'copy_button.dart';
 export 'form_field_group.dart';
 export 'hover_region.dart';

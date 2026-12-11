@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart' show DefaultMaterialLocalizations;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -167,6 +168,51 @@ void main() {
     await tester.tap(find.text(second));
     await tester.pumpAndSettle();
     expect(find.text('+100.0%'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a name cut short shows whole under the pointer', (tester) async {
+    const long =
+        'a saved run with a name far too long for the column it is given '
+        'in a comparison of two';
+    await _open(tester, [
+      _runs().first,
+      PerfEntry(
+        perfReport('b', name: long, tps: 500, createdAt: DateTime(2026, 10, 2)),
+      ),
+    ]);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+
+    // The name is there once, cut to its column.
+    expect(find.text(long), findsOneWidget);
+    final column = tester.getSize(find.text(long));
+    expect(column.width, lessThan(600));
+
+    // The pointer rests on it: the whole name, in a box under it, inside
+    // the window.
+    await mouse.moveTo(tester.getCenter(find.text(long)));
+    await tester.pump();
+    expect(find.text(long), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text(long), findsNWidgets(2));
+    final name = tester.getRect(find.text(long).first);
+    final whole = tester.getRect(find.text(long).last);
+    expect(whole.top, greaterThan(name.bottom));
+    expect(whole.left, greaterThanOrEqualTo(0));
+    expect(whole.right, lessThanOrEqualTo(1200));
+    expect(whole.height, greaterThan(name.height), reason: 'on several lines');
+
+    // It leaves with the pointer.
+    await mouse.moveTo(Offset.zero);
+    await tester.pump();
+    expect(find.text(long), findsOneWidget);
+
+    // A name that fits has nothing more to show.
+    await mouse.moveTo(tester.getCenter(find.text('first run')));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('first run'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

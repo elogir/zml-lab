@@ -792,13 +792,12 @@ class _RunHeader extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Flexible(
-                  child: Text(
+                  // Cut short in a narrow column: whole under the pointer.
+                  child: OneLineText(
                     entry.name,
                     style: context.text.bodyStrong.copyWith(
                       color: hidden ? c.textMuted : null,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
