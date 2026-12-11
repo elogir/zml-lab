@@ -337,6 +337,16 @@ class _CompareViewState extends State<_CompareView> {
   /// growing to it; null = all of them, in their grid.
   int? _expanded;
 
+  /// The runs (by index) left out of the charts: a click on a run's name
+  /// over them takes it out, or puts it back. Never all of them.
+  final _hidden = <int>{};
+
+  void _toggleHidden(int run) => setState(() {
+    if (!_hidden.remove(run) && _hidden.length < widget.entries.length - 1) {
+      _hidden.add(run);
+    }
+  });
+
   /// What a copied picture is made of: the runs' names, and under them the
   /// view's whole content (not only what's scrolled into sight).
   final _namesKey = GlobalKey(debugLabel: 'compare names');
@@ -454,6 +464,8 @@ class _CompareViewState extends State<_CompareView> {
                       colors: colors,
                       baseline: _baseline,
                       onBaseline: (i) => setState(() => _baseline = i),
+                      hidden: _hidden,
+                      onHide: _toggleHidden,
                       namesKey: _namesKey,
                       contentKey: _contentKey,
                       fill: expanded != null,
@@ -462,6 +474,7 @@ class _CompareViewState extends State<_CompareView> {
                               charts: _charts,
                               names: [for (final e in entries) e.name],
                               colors: colors,
+                              hidden: _hidden,
                               expanded: expanded,
                               onExpand: (i) => setState(() => _expanded = i),
                             )
@@ -487,6 +500,8 @@ class _CompareBody extends StatelessWidget {
     required this.colors,
     required this.baseline,
     required this.onBaseline,
+    required this.hidden,
+    required this.onHide,
     required this.namesKey,
     required this.contentKey,
     this.charts,
@@ -497,6 +512,11 @@ class _CompareBody extends StatelessWidget {
   final List<Color> colors;
   final int baseline;
   final ValueChanged<int> onBaseline;
+
+  /// The runs left out of the charts, and what a click on a run's name over
+  /// them asks: that run out, or back in.
+  final Set<int> hidden;
+  final ValueChanged<int> onHide;
 
   /// The [RepaintBoundary]s a copied picture is taken from: the runs'
   /// names, and the charts or the table.
@@ -593,12 +613,28 @@ class _CompareBody extends StatelessWidget {
           height: _headerHeight,
           child: row(const SizedBox(), header: true, [
             for (final (i, e) in entries.indexed)
-              _RunHeader(
-                entry: e,
-                color: colors[i],
-                baseline: table && i == baseline,
-                onTap: table ? () => onBaseline(i) : null,
-              ),
+              // A click on a name: over the table it makes that run the
+              // baseline, over the charts it takes the run out or puts it
+              // back — one always stays.
+              if (table)
+                _RunHeader(
+                  entry: e,
+                  color: colors[i],
+                  baseline: i == baseline,
+                  action: 'make baseline',
+                  onTap: () => onBaseline(i),
+                )
+              else
+                _RunHeader(
+                  entry: e,
+                  color: colors[i],
+                  hidden: hidden.contains(i),
+                  action: hidden.contains(i) ? 'show' : 'hide',
+                  onTap:
+                      hidden.contains(i) || hidden.length < entries.length - 1
+                      ? () => onHide(i)
+                      : null,
+                ),
           ]),
         );
         Widget body = fill && charts != null
@@ -704,19 +740,28 @@ class _PinnedHeader extends SliverPersistentHeaderDelegate {
 }
 
 /// A run's column head: its color (the charts' line and bars), name and
-/// when it ran; with [onTap], a click makes it the baseline.
+/// when it ran. With [onTap] it's a button, and says under the pointer what
+/// a click does ([action]).
 class _RunHeader extends StatelessWidget {
   const _RunHeader({
     required this.entry,
     required this.color,
-    required this.baseline,
+    required this.action,
     required this.onTap,
+    this.baseline = false,
+    this.hidden = false,
   });
 
   final SavedEntry entry;
   final Color color;
-  final bool baseline;
+  final String action;
   final VoidCallback? onTap;
+
+  /// The run the table measures the others against.
+  final bool baseline;
+
+  /// Left out of the charts: its color is only an outline, its name faded.
+  final bool hidden;
 
   @override
   Widget build(BuildContext context) {
@@ -738,7 +783,10 @@ class _RunHeader extends StatelessWidget {
                   width: 9,
                   height: 9,
                   decoration: BoxDecoration(
-                    color: color,
+                    color: hidden ? null : color,
+                    border: hidden
+                        ? Border.all(color: c.textFaint, width: 1.5)
+                        : null,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -746,7 +794,9 @@ class _RunHeader extends StatelessWidget {
                 Flexible(
                   child: Text(
                     entry.name,
-                    style: context.text.bodyStrong,
+                    style: context.text.bodyStrong.copyWith(
+                      color: hidden ? c.textMuted : null,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -757,7 +807,11 @@ class _RunHeader extends StatelessWidget {
             Text(
               baseline
                   ? 'baseline'
-                  : (hovered ? 'make baseline' : formatWhen(entry.createdAt)),
+                  : hovered
+                  ? action
+                  : hidden
+                  ? 'hidden'
+                  : formatWhen(entry.createdAt),
               style: context.text.smallMuted.copyWith(
                 color: baseline || hovered ? c.accent : null,
               ),

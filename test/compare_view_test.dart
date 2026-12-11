@@ -106,6 +106,70 @@ void main() {
     expect(find.text('Comparing 2 perf reports'), findsNothing);
   });
 
+  testWidgets('a click on a run takes it out of the charts, or back in', (
+    tester,
+  ) async {
+    await _open(tester, _runs());
+    // What every chart draws, by run.
+    List<String> drawn() => [
+      for (final s
+          in tester.allRenderObjects
+              .whereType<CartesianSeriesRenderer<dynamic, dynamic>>())
+        s.name,
+    ]..sort();
+    // The y axis' top label of the first chart (Throughput).
+    double top() =>
+        (tester
+                    .widget<SfCartesianChart>(
+                      find.byType(SfCartesianChart).first,
+                    )
+                    .primaryYAxis
+                as NumericAxis)
+            .maximum!;
+    const first = 'first run';
+    const second = 'second run';
+    expect(drawn(), [first, first, first, second, second, second]);
+    expect(top(), 2000);
+
+    await tester.tap(find.text(first));
+    await tester.pumpAndSettle();
+    expect(drawn(), [second, second, second]);
+    expect(find.text('hidden'), findsOneWidget);
+    // The axes fit what's left: 500 tok/s rather than 1000.
+    expect(top(), 1000);
+    // One run always stays.
+    await tester.tap(find.text(second));
+    await tester.pumpAndSettle();
+    expect(drawn(), [second, second, second]);
+
+    // A chart alone leaves it out too.
+    await tester.tap(find.byIcon(AppIcons.fullscreen).first);
+    await tester.pumpAndSettle();
+    expect(drawn(), [second]);
+    await tester.tap(find.text(first));
+    await tester.pumpAndSettle();
+    expect(drawn(), [first, second]);
+    await tester.tap(find.byIcon(AppIcons.exitFullscreen));
+    await tester.pumpAndSettle();
+    expect(drawn(), [first, first, first, second, second, second]);
+    expect(find.text('hidden'), findsNothing);
+
+    // The table keeps every run, hidden from the charts or not: there a
+    // click picks the baseline.
+    await tester.tap(find.text(second));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Table'));
+    await tester.pumpAndSettle();
+    expect(find.text('hidden'), findsNothing);
+    expect(find.text('1000.0 tok/s'), findsOneWidget);
+    expect(find.text('500.0 tok/s'), findsOneWidget);
+    expect(find.text('−50.0%'), findsOneWidget);
+    await tester.tap(find.text(second));
+    await tester.pumpAndSettle();
+    expect(find.text('+100.0%'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the table leaves a chart that filled the window', (
     tester,
   ) async {

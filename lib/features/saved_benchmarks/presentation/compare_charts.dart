@@ -61,6 +61,12 @@ class CompareChart {
   ];
 
   bool get hasData => drawn.isNotEmpty;
+
+  /// [drawn], without the runs in [hidden].
+  List<int> shown(Set<int> hidden) => [
+    for (final i in drawn)
+      if (!hidden.contains(i)) i,
+  ];
 }
 
 /// The charts comparing [entries] (one kind), those none of them has data
@@ -233,6 +239,7 @@ class CompareCharts extends StatelessWidget {
     required this.charts,
     required this.names,
     required this.colors,
+    this.hidden = const {},
     this.expanded,
     this.onExpand,
   });
@@ -242,6 +249,10 @@ class CompareCharts extends StatelessWidget {
   /// The runs' names and colors, in the order of every chart's series.
   final List<String> names;
   final List<Color> colors;
+
+  /// The runs (by index) left out of every chart; the others keep their
+  /// colors, and the axes fit them.
+  final Set<int> hidden;
 
   /// The chart (an index into [charts]) shown alone; null = all of them.
   /// Alone, it takes its parent's height, which must be bounded.
@@ -254,8 +265,9 @@ class CompareCharts extends StatelessWidget {
   /// Narrower than this, one chart per row.
   static const _twoAcross = 720.0;
 
-  Widget _card(int index, {required bool alone}) {
+  Widget _card(BuildContext context, int index, {required bool alone}) {
     final chart = charts[index];
+    final runs = chart.shown(hidden);
     return PerfChartCard(
       title: chart.title,
       unit: chart.unit,
@@ -265,16 +277,24 @@ class CompareCharts extends StatelessWidget {
         null => null,
         final ask => () => ask(alone ? null : index),
       },
-      child: chart.categories == null
-          ? _Lines(chart: chart, names: names, colors: colors)
-          : _Bars(chart: chart, names: names, colors: colors),
+      child: runs.isEmpty
+          // Only the hidden runs have this chart's data.
+          ? Center(
+              child: Text(
+                'Nothing from the runs shown',
+                style: context.text.smallMuted,
+              ),
+            )
+          : chart.categories == null
+          ? _Lines(chart: chart, runs: runs, names: names, colors: colors)
+          : _Bars(chart: chart, runs: runs, names: names, colors: colors),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     if (expanded case final index? when index < charts.length) {
-      return _card(index, alone: true);
+      return _card(context, index, alone: true);
     }
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -287,7 +307,7 @@ class CompareCharts extends StatelessWidget {
           runSpacing: gap,
           children: [
             for (var i = 0; i < charts.length; i++)
-              SizedBox(width: width, child: _card(i, alone: false)),
+              SizedBox(width: width, child: _card(context, i, alone: false)),
           ],
         );
       },
@@ -321,30 +341,32 @@ double _roundStep(double max) {
   return 10 * magnitude;
 }
 
-double _top(CompareChart chart) =>
+/// The y axis' top for the [runs] of [chart] that are drawn.
+double _top(CompareChart chart, List<int> runs) =>
     chart.yMax ??
     stableAxisMax(
-      chart.drawn
-          .expand((i) => chart.series[i])
-          .map((p) => p.$2)
-          .fold(0.0, math.max),
+      runs.expand((i) => chart.series[i]).map((p) => p.$2).fold(0.0, math.max),
     );
 
 class _Lines extends StatelessWidget {
   const _Lines({
     required this.chart,
+    required this.runs,
     required this.names,
     required this.colors,
   });
 
   final CompareChart chart;
+
+  /// The runs to draw, by index.
+  final List<int> runs;
   final List<String> names;
   final List<Color> colors;
 
   @override
   Widget build(BuildContext context) {
     final look = _chrome(context);
-    final last = chart.drawn
+    final last = runs
         .expand((i) => chart.series[i])
         .map((p) => p.$1)
         .fold(0.0, math.max);
@@ -381,14 +403,14 @@ class _Lines extends StatelessWidget {
         ),
         primaryYAxis: NumericAxis(
           minimum: 0,
-          maximum: _top(chart),
+          maximum: _top(chart, runs),
           labelStyle: look.label,
           axisLine: const AxisLine(width: 0),
           majorTickLines: const MajorTickLines(size: 0),
           majorGridLines: look.grid,
         ),
         series: <CartesianSeries<(double, double), double>>[
-          for (final i in chart.drawn)
+          for (final i in runs)
             if (chart.stepped)
               StepLineSeries<(double, double), double>(
                 dataSource: chart.series[i],
@@ -417,9 +439,17 @@ class _Lines extends StatelessWidget {
 }
 
 class _Bars extends StatelessWidget {
-  const _Bars({required this.chart, required this.names, required this.colors});
+  const _Bars({
+    required this.chart,
+    required this.runs,
+    required this.names,
+    required this.colors,
+  });
 
   final CompareChart chart;
+
+  /// The runs to draw, by index.
+  final List<int> runs;
   final List<String> names;
   final List<Color> colors;
 
@@ -442,14 +472,14 @@ class _Bars extends StatelessWidget {
         ),
         primaryYAxis: NumericAxis(
           minimum: 0,
-          maximum: _top(chart),
+          maximum: _top(chart, runs),
           labelStyle: look.label,
           axisLine: const AxisLine(width: 0),
           majorTickLines: const MajorTickLines(size: 0),
           majorGridLines: look.grid,
         ),
         series: <CartesianSeries<(double, double), String>>[
-          for (final i in chart.drawn)
+          for (final i in runs)
             ColumnSeries<(double, double), String>(
               dataSource: chart.series[i],
               name: names[i],
