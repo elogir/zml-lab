@@ -4,6 +4,8 @@ import 'package:flutter/widgets.dart';
 import 'package:syncfusion_flutter_charts/charts.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_icon_button.dart';
+import '../../../core/widgets/app_icons.dart';
 import '../../../core/widgets/chart_trackball.dart';
 import '../../../core/widgets/smooth_live_series.dart';
 import '../../../models/perf_report.dart';
@@ -112,16 +114,36 @@ class PerfChartCard extends StatelessWidget {
     required this.unit,
     required this.height,
     required this.child,
+    this.expanded = false,
+    this.onExpand,
   });
 
   final String title;
   final String unit;
-  final double height;
+
+  /// The chart's height; null when the card fills the height it's given.
+  final double? height;
   final Widget child;
+
+  /// With [onExpand], a button in the corner asks for the chart to fill the
+  /// view — or, once [expanded], to go back among the others.
+  final bool expanded;
+  final VoidCallback? onExpand;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // The unit at the right, or (narrow) under the title.
+    final heading = Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpacing.sm,
+      runSpacing: 2,
+      children: [
+        Text(title, style: context.text.bodyStrong),
+        Text(unit, style: context.text.smallMuted),
+      ],
+    );
     return Container(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
@@ -137,19 +159,32 @@ class PerfChartCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // The unit at the right, or (narrow) under the title.
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpacing.sm,
-            runSpacing: 2,
-            children: [
-              Text(title, style: context.text.bodyStrong),
-              Text(unit, style: context.text.smallMuted),
-            ],
-          ),
+          if (onExpand == null)
+            heading
+          else
+            Row(
+              children: [
+                Expanded(child: heading),
+                const SizedBox(width: AppSpacing.sm),
+                Semantics(
+                  button: true,
+                  label: expanded ? 'Back to all charts' : 'Fill the view',
+                  child: AppIconButton(
+                    icon: expanded
+                        ? AppIcons.exitFullscreen
+                        : AppIcons.fullscreen,
+                    size: 12,
+                    padding: const EdgeInsets.all(3),
+                    onPressed: onExpand,
+                  ),
+                ),
+              ],
+            ),
           const SizedBox(height: AppSpacing.sm),
-          SizedBox(height: height, child: child),
+          if (height == null)
+            Expanded(child: child)
+          else
+            SizedBox(height: height, child: child),
         ],
       ),
     );

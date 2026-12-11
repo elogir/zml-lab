@@ -225,13 +225,16 @@ List<CompareChart> _chatCharts(List<SavedBenchmark> runs) {
 }
 
 /// [charts] in a grid, two across when there's room, each run drawn in its
-/// color (the run headers above are the legend).
+/// color (the run headers above are the legend) — or, with [expanded], that
+/// one chart alone, filling the space it's given.
 class CompareCharts extends StatelessWidget {
   const CompareCharts({
     super.key,
     required this.charts,
     required this.names,
     required this.colors,
+    this.expanded,
+    this.onExpand,
   });
 
   final List<CompareChart> charts;
@@ -240,36 +243,56 @@ class CompareCharts extends StatelessWidget {
   final List<String> names;
   final List<Color> colors;
 
+  /// The chart (an index into [charts]) shown alone; null = all of them.
+  /// Alone, it takes its parent's height, which must be bounded.
+  final int? expanded;
+
+  /// Asks for a chart to be shown alone, or (null) for all of them back;
+  /// without it the charts have no button for that.
+  final ValueChanged<int?>? onExpand;
+
   /// Narrower than this, one chart per row.
   static const _twoAcross = 720.0;
 
+  Widget _card(int index, {required bool alone}) {
+    final chart = charts[index];
+    return PerfChartCard(
+      title: chart.title,
+      unit: chart.unit,
+      height: alone ? null : 180,
+      expanded: alone,
+      onExpand: switch (onExpand) {
+        null => null,
+        final ask => () => ask(alone ? null : index),
+      },
+      child: chart.categories == null
+          ? _Lines(chart: chart, names: names, colors: colors)
+          : _Bars(chart: chart, names: names, colors: colors),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      const gap = AppSpacing.lg;
-      final width = constraints.maxWidth < _twoAcross
-          ? constraints.maxWidth
-          : (constraints.maxWidth - gap) / 2;
-      return Wrap(
-        spacing: gap,
-        runSpacing: gap,
-        children: [
-          for (final chart in charts)
-            SizedBox(
-              width: width,
-              child: PerfChartCard(
-                title: chart.title,
-                unit: chart.unit,
-                height: 180,
-                child: chart.categories == null
-                    ? _Lines(chart: chart, names: names, colors: colors)
-                    : _Bars(chart: chart, names: names, colors: colors),
-              ),
-            ),
-        ],
-      );
-    },
-  );
+  Widget build(BuildContext context) {
+    if (expanded case final index? when index < charts.length) {
+      return _card(index, alone: true);
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = AppSpacing.lg;
+        final width = constraints.maxWidth < _twoAcross
+            ? constraints.maxWidth
+            : (constraints.maxWidth - gap) / 2;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (var i = 0; i < charts.length; i++)
+              SizedBox(width: width, child: _card(i, alone: false)),
+          ],
+        );
+      },
+    );
+  }
 }
 
 /// The axes' shared look: hairlines one shade off the surface, faint mono

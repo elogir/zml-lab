@@ -333,6 +333,10 @@ class _CompareViewState extends State<_CompareView> {
       ? _CompareTab.table
       : _CompareTab.charts;
 
+  /// The chart (an index into [_charts]) that fills the window, the view
+  /// growing to it; null = all of them, in their grid.
+  int? _expanded;
+
   /// What a copied picture is made of: the runs' names, and under them the
   /// view's whole content (not only what's scrolled into sight).
   final _namesKey = GlobalKey(debugLabel: 'compare names');
@@ -350,103 +354,122 @@ class _CompareViewState extends State<_CompareView> {
       for (var i = 0; i < entries.length; i++) palette[i % palette.length],
     ];
     final size = MediaQuery.sizeOf(context);
-    final width = (size.width * 0.8).clamp(560.0, 1280.0);
-    final height = (size.height * 0.85).clamp(420.0, 980.0);
+    final expanded = _tab == _CompareTab.charts ? _expanded : null;
+    // One chart alone takes the whole window.
+    final width = expanded != null
+        ? size.width
+        : (size.width * 0.8).clamp(560.0, 1280.0);
+    final height = expanded != null
+        ? size.height
+        : (size.height * 0.85).clamp(420.0, 980.0);
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: width, maxHeight: height),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: AppPanel(
-            color: c.surface,
+    return PopScope(
+      // Escape (or a click outside) first brings the other charts back.
+      canPop: expanded == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _expanded = null);
+      },
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: width, maxHeight: height),
+          child: Padding(
             padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Icon(AppIcons.compare, size: 15, color: c.textSecondary),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        'Comparing ${entries.length} '
-                        '${kind == SavedKind.perf ? 'perf reports' : 'chat benchmarks'}',
-                        style: context.text.bodyStrong,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    // What each view copies comes first, the switch after
-                    // it: the views have different buttons, and this way
-                    // the switch doesn't move from under the pointer.
-                    // The view as a picture, to paste where a table of
-                    // text won't do.
-                    if (canCopyImages) ...[
-                      CopyImageButton(
-                        label: _tab == _CompareTab.charts
-                            ? 'Copy graphs'
-                            : 'Copy image',
-                        pngBuilder: () => snapshotPng(
-                          [_namesKey, _contentKey],
-                          background: c.surface,
-                          gap: 0,
+            child: AppPanel(
+              color: c.surface,
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(AppIcons.compare, size: 15, color: c.textSecondary),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          'Comparing ${entries.length} '
+                          '${kind == SavedKind.perf ? 'perf reports' : 'chat benchmarks'}',
+                          style: context.text.bodyStrong,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
-                    ],
-                    if (_tab == _CompareTab.table || !canCopyImages) ...[
-                      CopyButton(
-                        text: compareMarkdown(entries, _baseline),
-                        label: 'Copy table',
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                    ],
-                    if (_charts.isNotEmpty) ...[
-                      SegmentedControl<_CompareTab>(
-                        value: _tab,
-                        onChanged: (v) => setState(() => _tab = v),
-                        options: const [
-                          SegmentOption(
-                            value: _CompareTab.charts,
-                            label: 'Charts',
-                            icon: AppIcons.chart,
+                      // What each view copies comes first, the switch after
+                      // it: the views have different buttons, and this way
+                      // the switch doesn't move from under the pointer.
+                      // The view as a picture, to paste where a table of
+                      // text won't do.
+                      if (canCopyImages) ...[
+                        CopyImageButton(
+                          label: _tab == _CompareTab.charts
+                              ? 'Copy graphs'
+                              : 'Copy image',
+                          pngBuilder: () => snapshotPng(
+                            [_namesKey, _contentKey],
+                            background: c.surface,
+                            gap: 0,
                           ),
-                          SegmentOption(
-                            value: _CompareTab.table,
-                            label: 'Table',
-                            icon: AppIcons.table,
-                          ),
-                        ],
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                      ],
+                      if (_tab == _CompareTab.table || !canCopyImages) ...[
+                        CopyButton(
+                          text: compareMarkdown(entries, _baseline),
+                          label: 'Copy table',
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                      ],
+                      if (_charts.isNotEmpty) ...[
+                        SegmentedControl<_CompareTab>(
+                          value: _tab,
+                          onChanged: (v) => setState(() {
+                            _tab = v;
+                            _expanded = null;
+                          }),
+                          options: const [
+                            SegmentOption(
+                              value: _CompareTab.charts,
+                              label: 'Charts',
+                              icon: AppIcons.chart,
+                            ),
+                            SegmentOption(
+                              value: _CompareTab.table,
+                              label: 'Table',
+                              icon: AppIcons.table,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                      ],
+                      AppIconButton(
+                        icon: AppIcons.close,
+                        onPressed: () => Navigator.of(context).pop(),
                       ),
-                      const SizedBox(width: AppSpacing.sm),
                     ],
-                    AppIconButton(
-                      icon: AppIcons.close,
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                Expanded(
-                  child: _CompareBody(
-                    entries: entries,
-                    colors: colors,
-                    baseline: _baseline,
-                    onBaseline: (i) => setState(() => _baseline = i),
-                    namesKey: _namesKey,
-                    contentKey: _contentKey,
-                    charts: _tab == _CompareTab.charts
-                        ? CompareCharts(
-                            charts: _charts,
-                            names: [for (final e in entries) e.name],
-                            colors: colors,
-                          )
-                        : null,
                   ),
-                ),
-              ],
+                  const SizedBox(height: AppSpacing.lg),
+                  Expanded(
+                    child: _CompareBody(
+                      entries: entries,
+                      colors: colors,
+                      baseline: _baseline,
+                      onBaseline: (i) => setState(() => _baseline = i),
+                      namesKey: _namesKey,
+                      contentKey: _contentKey,
+                      fill: expanded != null,
+                      charts: _tab == _CompareTab.charts
+                          ? CompareCharts(
+                              charts: _charts,
+                              names: [for (final e in entries) e.name],
+                              colors: colors,
+                              expanded: expanded,
+                              onExpand: (i) => setState(() => _expanded = i),
+                            )
+                          : null,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -467,6 +490,7 @@ class _CompareBody extends StatelessWidget {
     required this.namesKey,
     required this.contentKey,
     this.charts,
+    this.fill = false,
   });
 
   final List<SavedEntry> entries;
@@ -479,6 +503,10 @@ class _CompareBody extends StatelessWidget {
   final GlobalKey namesKey;
   final GlobalKey contentKey;
   final Widget? charts;
+
+  /// [charts] take all the height under the names, instead of scrolling
+  /// at their own: one chart, filling the view.
+  final bool fill;
 
   static const _labelWidth = 150.0;
   static const _minColumn = 150.0;
@@ -573,55 +601,66 @@ class _CompareBody extends StatelessWidget {
               ),
           ]),
         );
-        Widget body = CustomScrollView(
-          // Each view starts at its top.
-          key: ValueKey(charts != null),
-          slivers: [
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: _PinnedHeader(
-                height: _headerHeight,
-                color: c.surface,
-                child: RepaintBoundary(key: namesKey, child: header),
-              ),
-            ),
-            SliverToBoxAdapter(
-              // Its own layer, so a picture of it has all of it: what's
-              // scrolled out of sight too.
-              child: RepaintBoundary(
-                key: contentKey,
-                child: switch (charts) {
-                  final charts? => Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.lg),
-                    child: charts,
+        Widget body = fill && charts != null
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  RepaintBoundary(key: namesKey, child: header),
+                  const SizedBox(height: AppSpacing.lg),
+                  Expanded(
+                    child: RepaintBoundary(key: contentKey, child: charts),
                   ),
-                  null => Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      section('SETUP'),
-                      for (final f in _shownFacts(entries)) factRow(f),
-                      section('RESULTS'),
-                      for (final m in _shownMeasures(entries))
-                        row(Text(m.label, style: context.text.small), [
-                          for (final (i, e) in entries.indexed)
-                            _MeasureCell(
-                              measure: m,
-                              value: m.value(e),
-                              change: i == baseline || m.better == null
-                                  ? null
-                                  : _change(
-                                      m.value(e),
-                                      m.value(entries[baseline]),
-                                    ),
-                            ),
-                        ]),
-                    ],
+                ],
+              )
+            : CustomScrollView(
+                // Each view starts at its top.
+                key: ValueKey(charts != null),
+                slivers: [
+                  SliverPersistentHeader(
+                    pinned: true,
+                    delegate: _PinnedHeader(
+                      height: _headerHeight,
+                      color: c.surface,
+                      child: RepaintBoundary(key: namesKey, child: header),
+                    ),
                   ),
-                },
-              ),
-            ),
-          ],
-        );
+                  SliverToBoxAdapter(
+                    // Its own layer, so a picture of it has all of it: what's
+                    // scrolled out of sight too.
+                    child: RepaintBoundary(
+                      key: contentKey,
+                      child: switch (charts) {
+                        final charts? => Padding(
+                          padding: const EdgeInsets.only(top: AppSpacing.lg),
+                          child: charts,
+                        ),
+                        null => Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            section('SETUP'),
+                            for (final f in _shownFacts(entries)) factRow(f),
+                            section('RESULTS'),
+                            for (final m in _shownMeasures(entries))
+                              row(Text(m.label, style: context.text.small), [
+                                for (final (i, e) in entries.indexed)
+                                  _MeasureCell(
+                                    measure: m,
+                                    value: m.value(e),
+                                    change: i == baseline || m.better == null
+                                        ? null
+                                        : _change(
+                                            m.value(e),
+                                            m.value(entries[baseline]),
+                                          ),
+                                  ),
+                              ]),
+                          ],
+                        ),
+                      },
+                    ),
+                  ),
+                ],
+              );
         // Too many runs for the width: the whole view scrolls sideways
         // too, the header along with its columns.
         if (total > constraints.maxWidth) {
