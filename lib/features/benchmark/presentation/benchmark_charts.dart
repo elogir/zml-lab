@@ -23,9 +23,18 @@ double _niceStep(double maxSec) {
 /// throughput time-series, so the slope is the story — the batch's aggregate
 /// tok/s, and the average tok/s across only the still-running requests.
 class BenchmarkCharts extends StatelessWidget {
-  const BenchmarkCharts({super.key, required this.samples, this.live = false});
+  const BenchmarkCharts({
+    super.key,
+    required this.samples,
+    this.live = false,
+    this.snapshotKey,
+  });
 
   final List<BenchmarkSample> samples;
+
+  /// Put on a [RepaintBoundary] around both charts, for a picture of them
+  /// (`snapshotPng`): all of them, whatever is scrolled into sight.
+  final GlobalKey? snapshotKey;
 
   /// While a batch streams: drawn every frame, the newest stretch gliding
   /// between samples (see [SmoothLiveSeries]).
@@ -54,31 +63,34 @@ class BenchmarkCharts extends StatelessWidget {
     List<BenchmarkSample> samples,
   ) {
     return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _ChartCard(
-            title: 'Aggregate throughput',
-            unit: 'tok/s',
-            height: 240,
-            child: _ThroughputChart(
-              samples: samples,
-              value: (s) => s.tps,
-              color: c.statusRunning,
+      child: RepaintBoundary(
+        key: snapshotKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _ChartCard(
+              title: 'Aggregate throughput',
+              unit: 'tok/s',
+              height: 240,
+              child: _ThroughputChart(
+                samples: samples,
+                value: (s) => s.tps,
+                color: c.statusRunning,
+              ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          _ChartCard(
-            title: 'Average per request',
-            unit: 'tok/s',
-            height: 240,
-            child: _ThroughputChart(
-              samples: samples,
-              value: (s) => s.avgTps,
-              color: c.accent,
+            const SizedBox(height: AppSpacing.lg),
+            _ChartCard(
+              title: 'Average per request',
+              unit: 'tok/s',
+              height: 240,
+              child: _ThroughputChart(
+                samples: samples,
+                value: (s) => s.avgTps,
+                color: c.accent,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

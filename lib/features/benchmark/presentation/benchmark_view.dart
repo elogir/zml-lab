@@ -1,9 +1,13 @@
+import 'dart:typed_data';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/execution/native_io.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/util/image_clipboard.dart';
 import '../../../core/util/reasoning_effort.dart';
+import '../../../core/util/snapshot.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../models/benchmark.dart';
 import '../../saved_benchmarks/presentation/save_benchmark_dialog.dart';
@@ -61,6 +65,9 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
   late final TextEditingController _model;
   late final TextEditingController _reasoning;
   _BenchView _view = _BenchView.grid;
+
+  /// Around the charts, for Copy graphs' picture of them.
+  final _chartsKey = GlobalKey(debugLabel: 'benchmark charts');
 
   @override
   void initState() {
@@ -221,7 +228,11 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
           child: run.requests.isEmpty
               ? _EmptyState(endpoint: widget.endpoint)
               : _view == _BenchView.charts
-              ? BenchmarkCharts(samples: run.samples, live: run.isRunning)
+              ? BenchmarkCharts(
+                  samples: run.samples,
+                  live: run.isRunning,
+                  snapshotKey: _chartsKey,
+                )
               : _Grid(run: run, jobId: widget.jobId, target: widget.target),
         ),
         // Nothing has run yet: no view to switch, nothing to save or clear —
@@ -231,6 +242,15 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
           _FooterBar(
             view: _view,
             onView: (v) => setState(() => _view = v),
+            // Once there's a line to see (and where pictures can be copied).
+            graphsPng:
+                _view == _BenchView.charts &&
+                    run.samples.length >= 2 &&
+                    canCopyImages
+                ? () => snapshotPng([
+                    _chartsKey,
+                  ], background: context.colors.window)
+                : null,
             onSave: run.isRunning ? null : _saveBenchmark,
             onClear: run.isRunning ? null : _controller.clear,
           ),
@@ -673,19 +693,24 @@ class _AggregateBar extends StatelessWidget {
   }
 }
 
-/// Footer under the results: the view switcher on the left, the run's actions
-/// on the right. Bare — no panel — so it costs a row of buttons in height and
-/// nothing else.
+/// Footer under the results: the view switcher on the left (with the Charts
+/// view's Copy graphs), the run's actions on the right. Bare — no panel — so
+/// it costs a row of buttons in height and nothing else.
 class _FooterBar extends StatelessWidget {
   const _FooterBar({
     required this.view,
     required this.onView,
+    this.graphsPng,
     this.onSave,
     this.onClear,
   });
 
   final _BenchView view;
   final ValueChanged<_BenchView> onView;
+
+  /// Makes the picture Copy graphs puts on the clipboard; null hides the
+  /// button (another view, nothing plotted yet).
+  final Future<Uint8List> Function()? graphsPng;
 
   /// Null while the batch is still in flight — a run is saved once it settles.
   final VoidCallback? onSave;
@@ -713,6 +738,10 @@ class _FooterBar extends StatelessWidget {
             ),
           ],
         ),
+        if (graphsPng case final png?) ...[
+          const SizedBox(width: AppSpacing.sm),
+          CopyImageButton(label: 'Copy graphs', pngBuilder: png),
+        ],
         const Spacer(),
         // Ghost, and left of Save: discarding the run is the secondary action
         // next to keeping it.
