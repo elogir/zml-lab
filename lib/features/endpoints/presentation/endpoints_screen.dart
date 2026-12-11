@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers/undo_queue.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/util/format.dart';
 import '../../../core/util/search.dart';
@@ -103,13 +104,12 @@ class _EndpointCard extends ConsumerWidget {
     if (saved != null) await target.reloadKey(saved.id);
   }
 
-  Future<void> _delete(WidgetRef ref) async {
-    final keys = ref.read(apiKeyStoreProvider);
-    final repo = ref.read(endpointRepositoryProvider);
-    // The row first: a key that fails to go mustn't keep the endpoint around.
-    await repo.delete(endpoint.id);
-    await keys.delete(endpoint.id);
-  }
+  Future<void> _delete(WidgetRef ref) => deleteEndpoint(
+    endpoint,
+    endpoints: ref.read(endpointRepositoryProvider),
+    keys: ref.read(apiKeyStoreProvider),
+    undo: ref.read(undoQueueProvider.notifier),
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

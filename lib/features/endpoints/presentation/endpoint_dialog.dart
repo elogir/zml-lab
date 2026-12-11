@@ -2,10 +2,12 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/execution/native_io.dart';
+import '../../../core/providers/undo_queue.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../models/api_endpoint.dart';
 import '../../../repositories/endpoint_repository.dart';
+import '../application/endpoints_providers.dart';
 
 /// Creates (or, with [existing], edits) a saved endpoint: a name, its API
 /// root, and an optional key (kept in the [ApiKeyStore]). Resolves to the saved
@@ -91,12 +93,13 @@ class _EndpointDialogState extends ConsumerState<_EndpointDialog> {
   }
 
   Future<void> _delete() async {
-    final e = widget.existing!;
-    final keys = ref.read(apiKeyStoreProvider);
-    // The row first: a key that fails to go mustn't keep the endpoint around.
-    await ref.read(endpointRepositoryProvider).delete(e.id);
+    await deleteEndpoint(
+      widget.existing!,
+      endpoints: ref.read(endpointRepositoryProvider),
+      keys: ref.read(apiKeyStoreProvider),
+      undo: ref.read(undoQueueProvider.notifier),
+    );
     if (mounted) Navigator.of(context).pop();
-    await keys.delete(e.id);
   }
 
   @override

@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/providers/undo_queue.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/util/search.dart';
 import '../../../core/widgets/widgets.dart';
@@ -94,6 +95,18 @@ class _MachineCard extends ConsumerWidget {
 
   final Machine machine;
 
+  /// Deletes it; for a few seconds the undo toast can put it back.
+  Future<void> _delete(WidgetRef ref) async {
+    final repo = ref.read(machineRepositoryProvider);
+    final undo = ref.read(undoQueueProvider.notifier);
+    final m = machine;
+    await repo.deleteMachine(m.id);
+    undo.offer(
+      'Deleted machine ${m.name}',
+      restore: () => repo.upsertMachine(m),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
@@ -102,8 +115,7 @@ class _MachineCard extends ConsumerWidget {
 
     return AppCard(
       onTap: () => context.go('/machines/${machine.id}/edit'),
-      onDelete: () =>
-          ref.read(machineRepositoryProvider).deleteMachine(machine.id),
+      onDelete: () => _delete(ref),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

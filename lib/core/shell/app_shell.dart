@@ -5,6 +5,7 @@ import 'package:window_manager/window_manager.dart';
 import '../theme/app_theme.dart';
 import 'app_fullscreen.dart';
 import 'sidebar.dart';
+import 'undo_toasts.dart';
 
 /// The persistent window chrome: a custom draggable title bar across the top,
 /// the collapsible [Sidebar] on the left, and the routed screen filling the
@@ -54,7 +55,19 @@ class _AppShellState extends ConsumerState<AppShell> {
                         setState(() => _collapsed = !_collapsed),
                   ),
                 ),
-                Expanded(child: widget.child),
+                Expanded(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      widget.child,
+                      const Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: UndoToasts(),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),

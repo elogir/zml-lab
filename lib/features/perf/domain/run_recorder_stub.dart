@@ -15,6 +15,14 @@ bool runFileExists(String runId) => false;
 
 Future<void> deleteRun(String runId) async {}
 
+Future<String?> trashRun(String runId) async => null;
+
+Future<void> restoreTrashedRun(String trashed) async {}
+
+Future<void> purgeTrashedRun(String trashed) async {}
+
+Future<void> purgeTrashedRuns() async {}
+
 Future<List<ChipReading>> fetchChips(
   String url, {
   Duration timeout = const Duration(milliseconds: 800),

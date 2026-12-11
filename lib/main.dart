@@ -9,6 +9,7 @@ import 'dart:async';
 import 'app.dart';
 import 'core/bootstrap.dart';
 import 'core/logging/app_log.dart';
+import 'features/perf/domain/run_recorder.dart';
 import 'features/settings/application/settings_controller.dart';
 import 'repositories/endpoint_repository.dart';
 import 'repositories/machine_repository.dart';
@@ -93,6 +94,12 @@ Future<void> _run() async {
   } catch (e) {
     debugPrint('syncEndpointKeys failed: $e');
   }
+  // Recordings of runs deleted just before the last quit, their undo unused.
+  unawaited(
+    purgeTrashedRuns().catchError((Object e) {
+      debugPrint('purgeTrashedRuns failed: $e');
+    }),
+  );
   AppLog.write('boot ok — starting UI');
 
   runApp(

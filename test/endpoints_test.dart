@@ -12,8 +12,10 @@ import 'package:zml_lab/core/bootstrap.dart';
 import 'package:zml_lab/core/database/database.dart';
 import 'package:zml_lab/core/database/database_provider.dart';
 import 'package:zml_lab/core/execution/native_io.dart';
+import 'package:zml_lab/core/providers/undo_queue.dart';
 import 'package:zml_lab/core/theme/app_theme.dart';
 import 'package:zml_lab/core/widgets/widgets.dart';
+import 'package:zml_lab/features/endpoints/application/endpoints_providers.dart';
 import 'package:zml_lab/features/endpoints/presentation/endpoints_screen.dart';
 import 'package:zml_lab/features/machines/application/machines_providers.dart';
 import 'package:zml_lab/features/perf/application/benchmark_target.dart';
@@ -317,6 +319,39 @@ void main() {
     expect(repo.all.keys, ['ep-2']);
     expect(target().isEndpoint, isFalse);
     expect(find.text('1 API to benchmark against.'), findsOneWidget);
+
+    // For a few seconds the delete can be taken back.
+    final undo = container.read(undoQueueProvider);
+    expect(undo.single.label, 'Deleted endpoint OpenAI');
+    await container.read(undoQueueProvider.notifier).undo(undo.single.id);
+    await tester.pumpAndSettle();
+    expect(repo.all.keys, ['ep-2', 'ep-1']);
+    expect(find.text('OpenAI'), findsOneWidget);
+    expect(container.read(undoQueueProvider), isEmpty);
+  });
+
+  test('an undone delete brings the endpoint back with its key', () async {
+    final openai = ApiEndpoint(
+      id: 'ep-1',
+      name: 'OpenAI',
+      baseUrl: 'https://api.openai.com/v1',
+      hasApiKey: true,
+      createdAt: DateTime(2026),
+    );
+    final keys = _MemoryKeys()..keys['ep-1'] = 'sk-test';
+    final repo = _MemoryEndpoints([openai]);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final undo = container.read(undoQueueProvider.notifier);
+
+    await deleteEndpoint(openai, endpoints: repo, keys: keys, undo: undo);
+    // Gone at once, key included: the undo holds the only copy.
+    expect(repo.all, isEmpty);
+    expect(keys.keys, isEmpty);
+
+    await undo.undo(container.read(undoQueueProvider).single.id);
+    expect(repo.all['ep-1'], openai);
+    expect(keys.keys, {'ep-1': 'sk-test'});
   });
 
   group('FileApiKeyStore', () {

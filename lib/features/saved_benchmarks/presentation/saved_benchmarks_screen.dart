@@ -485,8 +485,9 @@ class _SelectionBar extends ConsumerWidget {
         context,
         title: 'Delete $n saved ${n == 1 ? 'run' : 'runs'}?',
         message: kinds.contains(SavedKind.perf)
-            ? 'Perf runs go with their recordings. This can\'t be undone.'
-            : 'This can\'t be undone.',
+            ? 'Perf runs go with their recordings. You can undo this for a '
+                  'few seconds.'
+            : 'You can undo this for a few seconds.',
         confirmLabel: 'Delete',
         icon: AppIcons.delete,
       );

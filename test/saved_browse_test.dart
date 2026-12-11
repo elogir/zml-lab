@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zml_lab/core/database/database.dart';
 import 'package:zml_lab/core/database/database_provider.dart';
+import 'package:zml_lab/core/providers/undo_queue.dart';
 import 'package:zml_lab/core/util/format.dart';
 import 'package:zml_lab/features/perf/domain/run_recorder.dart';
 import 'package:zml_lab/features/saved_benchmarks/application/saved_benchmarks_providers.dart';
@@ -205,7 +206,49 @@ void main() {
     expect([for (final r in await reports.watchReports().first) r.id], ['p2']);
     expect(await chats.watchBenchmarks().first, isEmpty);
     expect(recording.existsSync(), isFalse);
+
+    // Undone, both runs are back, the recording in its place.
+    final undo = container.read(undoQueueProvider.notifier);
+    final offered = container.read(undoQueueProvider).single;
+    expect(offered.label, 'Deleted 2 runs');
+    await undo.undo(offered.id);
+    expect(
+      {for (final r in await reports.watchReports().first) r.id},
+      {'p1', 'p2'},
+    );
+    expect([for (final b in await chats.watchBenchmarks().first) b.id], ['c1']);
+    expect(recording.existsSync(), isTrue);
+
+    // Deleted again and the offer over: the recording set aside goes too.
+    await browser.delete([PerfEntry(perfReport('p1'))]);
+    final aside = File('${recording.path}.deleted');
+    expect(aside.existsSync(), isTrue);
+    expect(container.read(undoQueueProvider).single.label, 'Deleted p1');
+    undo.dismiss(container.read(undoQueueProvider).single.id);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(aside.existsSync(), isFalse);
+    expect(recording.existsSync(), isFalse);
   });
+
+  test(
+    'recordings set aside before a quit are removed at the next start',
+    () async {
+      final runs = await Directory.systemTemp.createTemp('saved_browse_test');
+      debugRunsDir = runs.path;
+      addTearDown(() async {
+        debugRunsDir = null;
+        await runs.delete(recursive: true);
+      });
+      final kept = File(runFilePath('kept'))..createSync(recursive: true);
+      File(runFilePath('gone')).createSync();
+      final aside = await trashRun('gone');
+      expect(File(aside!).existsSync(), isTrue);
+
+      await purgeTrashedRuns();
+      expect(File(aside).existsSync(), isFalse);
+      expect(kept.existsSync(), isTrue);
+    },
+  );
 
   test('edited details show and filter; what was measured stays', () async {
     final db = AppDatabase(NativeDatabase.memory());

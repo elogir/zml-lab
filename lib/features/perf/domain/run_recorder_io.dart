@@ -29,6 +29,50 @@ Future<void> deleteRun(String runId) async {
   if (file.existsSync()) await file.delete();
 }
 
+/// What a recording set aside by [trashRun] is named after.
+const _trashedSuffix = '.deleted';
+
+/// Sets run [runId]'s recording aside — its report was deleted, and that
+/// can still be undone. Returns where it went, for [restoreTrashedRun] or
+/// [purgeTrashedRun]; null when the run has no recording.
+Future<String?> trashRun(String runId) async {
+  final file = File(runFilePath(runId));
+  if (!file.existsSync()) return null;
+  final trashed = '${file.path}$_trashedSuffix';
+  await file.rename(trashed);
+  return trashed;
+}
+
+/// Puts a recording [trashRun] set aside at [trashed] back in its place.
+Future<void> restoreTrashedRun(String trashed) async {
+  final file = File(trashed);
+  if (!file.existsSync()) return;
+  await file.rename(
+    trashed.substring(0, trashed.length - _trashedSuffix.length),
+  );
+}
+
+/// Removes a recording [trashRun] set aside at [trashed], for good.
+Future<void> purgeTrashedRun(String trashed) async {
+  try {
+    await File(trashed).delete();
+  } on PathNotFoundException {
+    // Already gone.
+  }
+}
+
+/// Removes every recording set aside and never dealt with: the app quit
+/// while their deletes could still be undone.
+Future<void> purgeTrashedRuns() async {
+  final dir = Directory(runsDir());
+  if (!dir.existsSync()) return;
+  await for (final f in dir.list()) {
+    if (f is File && f.path.endsWith('$runFileExtension$_trashedSuffix')) {
+      await purgeTrashedRun(f.path);
+    }
+  }
+}
+
 /// One sample from `zml-smi --api` at [url]; empty if it doesn't answer (in
 /// time) or isn't zml-smi.
 Future<List<ChipReading>> fetchChips(

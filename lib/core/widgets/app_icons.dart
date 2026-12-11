@@ -22,6 +22,7 @@ abstract final class AppIcons {
   static const IconData play = LucideIcons.play;
   static const IconData close = LucideIcons.x;
   static const IconData delete = LucideIcons.trash2;
+  static const IconData undo = LucideIcons.undo2;
   static const IconData terminal = LucideIcons.terminal;
   static const IconData benchmark = LucideIcons.gauge;
   static const IconData send = LucideIcons.arrowRight;

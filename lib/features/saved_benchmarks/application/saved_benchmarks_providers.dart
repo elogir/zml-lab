@@ -1,5 +1,6 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/providers/undo_queue.dart';
 import '../../../models/perf_report.dart';
 import '../../../models/run_meta.dart';
 import '../../../models/saved_benchmark.dart';
@@ -138,20 +139,53 @@ class SavedBrowser extends _$SavedBrowser {
   }
 
   /// Deletes [entries] (a perf report's recording with it) and drops them
-  /// from the selection.
+  /// from the selection. For a few seconds the undo toast can put them all
+  /// back: until then a recording is only set aside.
   Future<void> delete(Iterable<SavedEntry> entries) async {
     final list = entries.toList();
+    if (list.isEmpty) return;
+    final reports = ref.read(perfReportRepositoryProvider);
+    final benchmarks = ref.read(savedBenchmarkRepositoryProvider);
+    final undo = ref.read(undoQueueProvider.notifier);
     state = state.copyWith(
       selected: state.selected.difference({for (final e in list) e.id}),
     );
+    // Run id → where its recording was set aside.
+    final trashed = <String, String>{};
     for (final e in list) {
       switch (e) {
         case PerfEntry(:final report):
-          await ref.read(perfReportRepositoryProvider).delete(report.id);
-          await deleteRun(report.id);
+          await reports.delete(report.id);
+          final path = await trashRun(report.id);
+          if (path != null) trashed[report.id] = path;
         case ChatEntry(:final benchmark):
-          await ref.read(savedBenchmarkRepositoryProvider).delete(benchmark.id);
+          await benchmarks.delete(benchmark.id);
       }
     }
+    undo.offer(
+      list.length == 1
+          ? 'Deleted ${list.single.name}'
+          : 'Deleted ${list.length} runs',
+      restore: () async {
+        for (final e in list) {
+          switch (e) {
+            case PerfEntry(:final report):
+              if (trashed[report.id] case final path?) {
+                await restoreTrashedRun(path);
+              }
+              await reports.save(report);
+            case ChatEntry(:final benchmark):
+              await benchmarks.save(benchmark);
+          }
+        }
+      },
+      finish: trashed.isEmpty
+          ? null
+          : () async {
+              for (final path in trashed.values) {
+                await purgeTrashedRun(path);
+              }
+            },
+    );
   }
 }
