@@ -1,12 +1,12 @@
 import 'package:flutter/cupertino.dart' show DefaultCupertinoLocalizations;
-import 'package:flutter/material.dart'
-    show DefaultMaterialLocalizations;
+import 'package:flutter/material.dart' show DefaultMaterialLocalizations;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/router/routes.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
+import 'core/widgets/app_scroll_behavior.dart';
 
 /// Root of the app. Deliberately built on [WidgetsApp] (not `MaterialApp`) so
 /// the UI is entirely our own design system. Material *localizations* are
@@ -37,7 +37,8 @@ class ZmlLabApp extends ConsumerWidget {
   }
 }
 
-/// Sets the app-wide default text style and background beneath the router.
+/// Sets the app-wide default text style, background and scrolling beneath
+/// the router.
 class _RootStyle extends StatelessWidget {
   const _RootStyle({required this.child});
 
@@ -47,7 +48,15 @@ class _RootStyle extends StatelessWidget {
   Widget build(BuildContext context) {
     return ColoredBox(
       color: context.colors.window,
-      child: DefaultTextStyle(style: context.text.body, child: child),
+      child: DefaultTextStyle(
+        style: context.text.body,
+        // Every screen and popup scrolls the same way (they're all under
+        // the router).
+        child: ScrollConfiguration(
+          behavior: const AppScrollBehavior(),
+          child: child,
+        ),
+      ),
     );
   }
 }

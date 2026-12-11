@@ -7,6 +7,7 @@ export 'app_dialog.dart';
 export 'app_icon_button.dart';
 export 'app_icons.dart';
 export 'app_markdown.dart';
+export 'app_scroll_behavior.dart';
 export 'app_menu_button.dart';
 export 'app_search_field.dart';
 export 'app_text_field.dart';
