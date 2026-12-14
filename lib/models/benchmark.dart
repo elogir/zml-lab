@@ -1,5 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../core/util/long_context.dart';
+
 part 'benchmark.freezed.dart';
 
 /// One time-series point sampled during a run: at [elapsedMs] into the run the
@@ -21,8 +23,12 @@ class BenchmarkSample {
   final double avgTps;
   final int tokens;
 
-  Map<String, dynamic> toMap() =>
-      {'t': elapsedMs, 'r': tps, 'a': avgTps, 'n': tokens};
+  Map<String, dynamic> toMap() => {
+    't': elapsedMs,
+    'r': tps,
+    'a': avgTps,
+    'n': tokens,
+  };
 
   factory BenchmarkSample.fromMap(Map<String, dynamic> m) => BenchmarkSample(
     elapsedMs: (m['t'] as num?)?.toInt() ?? 0,
@@ -83,6 +89,10 @@ abstract class BenchmarkRequest with _$BenchmarkRequest {
     int? ttftMs,
     int? latencyMs,
 
+    /// The prompt's length in tokens, as the server reported it (its usage);
+    /// null when it didn't.
+    int? promptTokens,
+
     /// The server's `finish_reason` for the reply, once one arrived
     /// (`stop`, `length`, `tool_calls`, …).
     String? finishReason,
@@ -138,6 +148,15 @@ abstract class BenchmarkRun with _$BenchmarkRun {
     /// 0–100 budget. Empty = not sent: the server's default.
     @Default('') String reasoningEffort,
 
+    /// The Context field: each request's prompt is a haystack about this many
+    /// tokens long, with a passcode in it to recall (see [LongContext]). Null
+    /// = off: the prompt as written.
+    int? contextTokens,
+
+    /// The current batch's context, when it was sent with one: what its
+    /// replies are checked against (see [recalled]).
+    LongContext? sentContext,
+
     /// Bumped each time a new batch is started. Chats opened from a request
     /// key their seed to this, so they reset when the run they came from is
     /// replaced.
@@ -154,8 +173,7 @@ abstract class BenchmarkRun with _$BenchmarkRun {
     @Default(0.0) double frozenAggregate,
   }) = _BenchmarkRun;
 
-  int get completed =>
-      requests.where((r) => r.status.isTerminal).length;
+  int get completed => requests.where((r) => r.status.isTerminal).length;
 
   /// Mean decode rate of a single request across the run — the average of each
   /// request's tok/s (over those that produced any). Unlike [aggregateTokens
@@ -185,12 +203,34 @@ abstract class BenchmarkRun with _$BenchmarkRun {
             .where((r) => r.status == BenchmarkRequestStatus.streaming)
             .fold(0.0, (sum, r) => sum + r.tokensPerSecond);
 
+  /// The median prompt length the server reported, over the requests that
+  /// reported one; null when none did.
+  int? get medianPromptTokens {
+    final n = requests.map((r) => r.promptTokens).whereType<int>().toList()
+      ..sort();
+    return n.isEmpty ? null : n[n.length ~/ 2];
+  }
+
+  /// With a context, how many finished replies gave their passcode (in the
+  /// answer or the thinking) — whether the model read the whole prompt.
+  int get recalled {
+    final c = sentContext;
+    if (c == null) return 0;
+    return requests
+        .where(
+          (r) =>
+              r.status == BenchmarkRequestStatus.done &&
+              _recalls(r, LongContext.passcode(c.seed, r.index)),
+        )
+        .length;
+  }
+
+  static bool _recalls(BenchmarkRequest r, String code) =>
+      r.text.contains(code) || r.reasoning.contains(code);
+
   /// Median time-to-first-token over requests that have reported one.
   int get medianTtftMs {
-    final ttfts = requests
-        .map((r) => r.ttftMs)
-        .whereType<int>()
-        .toList()
+    final ttfts = requests.map((r) => r.ttftMs).whereType<int>().toList()
       ..sort();
     if (ttfts.isEmpty) return 0;
     final mid = ttfts.length ~/ 2;

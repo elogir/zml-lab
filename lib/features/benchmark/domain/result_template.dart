@@ -120,6 +120,7 @@ const resultVariables = <ResultVariable>[
   ResultVariable('ttft_ms', 'median time to first token'),
   ResultVariable('ttft_p90_ms', 'p90 time to first token'),
   ResultVariable('latency_ms', 'median full-request latency'),
+  ResultVariable('prompt_tokens', 'median prompt length in tokens'),
   ResultVariable('tokens', 'output tokens, all requests'),
   ResultVariable('tokens_avg', 'output tokens per request'),
   ResultVariable('ok', 'requests that finished'),
@@ -137,6 +138,7 @@ const resultVariables = <ResultVariable>[
 Map<String, String> resultValues(BenchmarkResult r) {
   final ttfts = [for (final q in r.requests) ?q.ttftMs]..sort();
   final latencies = [for (final q in r.requests) ?q.latencyMs]..sort();
+  final prompts = [for (final q in r.requests) ?q.promptTokens]..sort();
   final tokens = r.requests.fold(0, (sum, q) => sum + q.tokens);
   final produced = r.requests.where((q) => q.tokens > 0).length;
   String two(int n) => n.toString().padLeft(2, '0');
@@ -151,6 +153,7 @@ Map<String, String> resultValues(BenchmarkResult r) {
     'ttft_ms': '${_median(ttfts)}',
     'ttft_p90_ms': '${_percentile(ttfts, 0.9)}',
     'latency_ms': '${_median(latencies)}',
+    'prompt_tokens': prompts.isEmpty ? '?' : '${_median(prompts)}',
     'tokens': '$tokens',
     'tokens_avg': produced == 0 ? '0' : '${(tokens / produced).round()}',
     'ok': '${_count(r, BenchmarkRequestStatus.done)}',

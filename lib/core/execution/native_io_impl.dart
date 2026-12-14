@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import '../util/long_context.dart';
 import '../util/reasoning_effort.dart';
 import 'chat_endpoint.dart';
 
@@ -15,10 +16,13 @@ export 'chat_endpoint.dart';
 /// running [completionTokens] count (sent each chunk when
 /// `continuous_usage_stats` is on, and already inclusive of reasoning tokens),
 /// and/or the choice's [finishReason] (`stop`, `length`, …) once it ends.
+/// [promptTokens] is the prompt's length as the server counted it, from any
+/// chunk that carries usage.
 typedef ChatToken = ({
   String? content,
   String? reasoning,
   int? completionTokens,
+  int? promptTokens,
   String? finishReason,
 });
 
@@ -153,14 +157,19 @@ Stream<ChatToken> _chatEvents(
         }
       }
       int? completionTokens;
+      int? promptTokens;
       final usage = json['usage'];
-      if (usage is Map && usage['completion_tokens'] is num) {
-        completionTokens = (usage['completion_tokens'] as num).toInt();
+      if (usage is Map) {
+        if (usage['completion_tokens'] case final num n) {
+          completionTokens = n.toInt();
+        }
+        if (usage['prompt_tokens'] case final num n) promptTokens = n.toInt();
       }
       yield (
         content: content,
         reasoning: reasoning,
         completionTokens: completionTokens,
+        promptTokens: promptTokens,
         finishReason: finishReason,
       );
     }
@@ -236,19 +245,24 @@ typedef ChatBatchDelta = ({
   String reasoning,
   int chunks,
   int? completionTokens,
+  int? promptTokens,
   String? finishReason,
   bool done,
   int? endUs,
   String? error,
 });
 
-/// Fires [count] identical streaming chat requests (indices 1..count) from a
+/// Fires [count] streaming chat requests (indices 1..count) from a
 /// background isolate and emits their progress merged into one list per
 /// [interval]. Receiving and parsing hundreds of SSE streams is tens of
 /// thousands of events a second; on the UI isolate that alone starved
 /// rendering. Cancelling the subscription tells the worker to abort every
 /// request (closing their sockets, so the server stops generating them) and
 /// exit. The stream closes once every request has finished.
+///
+/// The requests are identical, but with a [context]: then each one's last
+/// message is its own long prompt around that message (see [LongContext]),
+/// made in the worker.
 Stream<List<ChatBatchDelta>> streamChatBatch(
   ChatEndpoint endpoint,
   List<Map<String, String>> messages, {
@@ -258,6 +272,7 @@ Stream<List<ChatBatchDelta>> streamChatBatch(
   String model = '',
   bool ignoreEos = false,
   String reasoningEffort = '',
+  LongContext? context,
   Duration interval = const Duration(milliseconds: 50),
 }) {
   final fromWorker = ReceivePort();
@@ -313,6 +328,7 @@ Stream<List<ChatBatchDelta>> streamChatBatch(
             model,
             ignoreEos,
             reasoningEffort,
+            context,
             interval.inMicroseconds,
           ),
           onExit: fromWorker.sendPort,
@@ -347,6 +363,7 @@ class _BatchProgress {
   final reasoning = StringBuffer();
   int chunks = 0;
   int? completionTokens;
+  int? promptTokens;
   String? finishReason;
   bool done = false;
   int? endUs;
@@ -362,6 +379,7 @@ class _BatchProgress {
       reasoning: reasoning.toString(),
       chunks: chunks,
       completionTokens: completionTokens,
+      promptTokens: promptTokens,
       finishReason: finishReason,
       done: done,
       endUs: endUs,
@@ -388,6 +406,7 @@ Future<void> _chatBatchWorker(
     String,
     bool,
     String,
+    LongContext?,
     int,
   )
   args,
@@ -402,6 +421,7 @@ Future<void> _chatBatchWorker(
     model,
     ignoreEos,
     reasoningEffort,
+    context,
     us,
   ) = args;
   final progress = [for (var i = 1; i <= count; i++) _BatchProgress(i)];
@@ -454,7 +474,18 @@ Future<void> _chatBatchWorker(
     subs.add(
       streamChat(
         endpoint,
-        messages,
+        context == null
+            ? messages
+            : [
+                ...messages.take(messages.length - 1),
+                {
+                  'role': 'user',
+                  'content': context.message(
+                    messages.last['content'] ?? '',
+                    p.index,
+                  ),
+                },
+              ],
         maxTokens: maxTokens,
         temperature: temperature,
         model: model,
@@ -478,6 +509,7 @@ Future<void> _chatBatchWorker(
           if (tok.completionTokens != null && tok.completionTokens! > 0) {
             p.completionTokens = tok.completionTokens;
           }
+          if (tok.promptTokens case final n? when n > 0) p.promptTokens = n;
           if (tok.finishReason != null) p.finishReason = tok.finishReason;
           p.dirty = true;
         },

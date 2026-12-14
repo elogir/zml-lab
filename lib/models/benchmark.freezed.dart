@@ -18,7 +18,9 @@ mixin _$BenchmarkRequest {
  int get index; BenchmarkRequestStatus get status; String get text;/// The model's thinking output (`reasoning_content`, or vLLM's
 /// `reasoning`), shown above the answer for reasoning models. Empty when
 /// the model doesn't emit any.
- String get reasoning; int get tokens; double get tokensPerSecond; int? get ttftMs; int? get latencyMs;/// The server's `finish_reason` for the reply, once one arrived
+ String get reasoning; int get tokens; double get tokensPerSecond; int? get ttftMs; int? get latencyMs;/// The prompt's length in tokens, as the server reported it (its usage);
+/// null when it didn't.
+ int? get promptTokens;/// The server's `finish_reason` for the reply, once one arrived
 /// (`stop`, `length`, `tool_calls`, …).
  String? get finishReason;/// Why the request failed, when [status] is `failed` — the HTTP error
 /// (status + body) or the connection error, shown on the card.
@@ -34,20 +36,20 @@ $BenchmarkRequestCopyWith<BenchmarkRequest> get copyWith => _$BenchmarkRequestCo
 @override
 bool operator ==(Object other) {
   final _this = this as BenchmarkRequest;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is BenchmarkRequest&&(identical(other.index, _this.index) || other.index == _this.index)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.reasoning, _this.reasoning) || other.reasoning == _this.reasoning)&&(identical(other.tokens, _this.tokens) || other.tokens == _this.tokens)&&(identical(other.tokensPerSecond, _this.tokensPerSecond) || other.tokensPerSecond == _this.tokensPerSecond)&&(identical(other.ttftMs, _this.ttftMs) || other.ttftMs == _this.ttftMs)&&(identical(other.latencyMs, _this.latencyMs) || other.latencyMs == _this.latencyMs)&&(identical(other.finishReason, _this.finishReason) || other.finishReason == _this.finishReason)&&(identical(other.error, _this.error) || other.error == _this.error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BenchmarkRequest&&(identical(other.index, _this.index) || other.index == _this.index)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.reasoning, _this.reasoning) || other.reasoning == _this.reasoning)&&(identical(other.tokens, _this.tokens) || other.tokens == _this.tokens)&&(identical(other.tokensPerSecond, _this.tokensPerSecond) || other.tokensPerSecond == _this.tokensPerSecond)&&(identical(other.ttftMs, _this.ttftMs) || other.ttftMs == _this.ttftMs)&&(identical(other.latencyMs, _this.latencyMs) || other.latencyMs == _this.latencyMs)&&(identical(other.promptTokens, _this.promptTokens) || other.promptTokens == _this.promptTokens)&&(identical(other.finishReason, _this.finishReason) || other.finishReason == _this.finishReason)&&(identical(other.error, _this.error) || other.error == _this.error));
 }
 
 
 @override
 int get hashCode {
   final _this = this as BenchmarkRequest;
-  return Object.hash(runtimeType,_this.index,_this.status,_this.text,_this.reasoning,_this.tokens,_this.tokensPerSecond,_this.ttftMs,_this.latencyMs,_this.finishReason,_this.error);
+  return Object.hash(runtimeType,_this.index,_this.status,_this.text,_this.reasoning,_this.tokens,_this.tokensPerSecond,_this.ttftMs,_this.latencyMs,_this.promptTokens,_this.finishReason,_this.error);
 }
 
 @override
 String toString() {
   final _this = this as BenchmarkRequest;
-  return 'BenchmarkRequest(index: ${_this.index}, status: ${_this.status}, text: ${_this.text}, reasoning: ${_this.reasoning}, tokens: ${_this.tokens}, tokensPerSecond: ${_this.tokensPerSecond}, ttftMs: ${_this.ttftMs}, latencyMs: ${_this.latencyMs}, finishReason: ${_this.finishReason}, error: ${_this.error})';
+  return 'BenchmarkRequest(index: ${_this.index}, status: ${_this.status}, text: ${_this.text}, reasoning: ${_this.reasoning}, tokens: ${_this.tokens}, tokensPerSecond: ${_this.tokensPerSecond}, ttftMs: ${_this.ttftMs}, latencyMs: ${_this.latencyMs}, promptTokens: ${_this.promptTokens}, finishReason: ${_this.finishReason}, error: ${_this.error})';
 }
 
 
@@ -58,7 +60,7 @@ abstract mixin class $BenchmarkRequestCopyWith<$Res>  {
   factory $BenchmarkRequestCopyWith(BenchmarkRequest value, $Res Function(BenchmarkRequest) _then) = _$BenchmarkRequestCopyWithImpl;
 @useResult
 $Res call({
- int index, BenchmarkRequestStatus status, String text, String reasoning, int tokens, double tokensPerSecond, int? ttftMs, int? latencyMs, String? finishReason, String? error
+ int index, BenchmarkRequestStatus status, String text, String reasoning, int tokens, double tokensPerSecond, int? ttftMs, int? latencyMs, int? promptTokens, String? finishReason, String? error
 });
 
 
@@ -75,7 +77,7 @@ class _$BenchmarkRequestCopyWithImpl<$Res>
 
 /// Create a copy of BenchmarkRequest
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? index = null,Object? status = null,Object? text = null,Object? reasoning = null,Object? tokens = null,Object? tokensPerSecond = null,Object? ttftMs = freezed,Object? latencyMs = freezed,Object? finishReason = freezed,Object? error = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? index = null,Object? status = null,Object? text = null,Object? reasoning = null,Object? tokens = null,Object? tokensPerSecond = null,Object? ttftMs = freezed,Object? latencyMs = freezed,Object? promptTokens = freezed,Object? finishReason = freezed,Object? error = freezed,}) {
   return _then(BenchmarkRequest(
 index: null == index ? _self.index : index // ignore: cast_nullable_to_non_nullable
 as int,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
@@ -85,6 +87,7 @@ as String,tokens: null == tokens ? _self.tokens : tokens // ignore: cast_nullabl
 as int,tokensPerSecond: null == tokensPerSecond ? _self.tokensPerSecond : tokensPerSecond // ignore: cast_nullable_to_non_nullable
 as double,ttftMs: freezed == ttftMs ? _self.ttftMs : ttftMs // ignore: cast_nullable_to_non_nullable
 as int?,latencyMs: freezed == latencyMs ? _self.latencyMs : latencyMs // ignore: cast_nullable_to_non_nullable
+as int?,promptTokens: freezed == promptTokens ? _self.promptTokens : promptTokens // ignore: cast_nullable_to_non_nullable
 as int?,finishReason: freezed == finishReason ? _self.finishReason : finishReason // ignore: cast_nullable_to_non_nullable
 as String?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
 as String?,
@@ -172,10 +175,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int index,  BenchmarkRequestStatus status,  String text,  String reasoning,  int tokens,  double tokensPerSecond,  int? ttftMs,  int? latencyMs,  String? finishReason,  String? error)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int index,  BenchmarkRequestStatus status,  String text,  String reasoning,  int tokens,  double tokensPerSecond,  int? ttftMs,  int? latencyMs,  int? promptTokens,  String? finishReason,  String? error)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _BenchmarkRequest() when $default != null:
-return $default(_that.index,_that.status,_that.text,_that.reasoning,_that.tokens,_that.tokensPerSecond,_that.ttftMs,_that.latencyMs,_that.finishReason,_that.error);case _:
+return $default(_that.index,_that.status,_that.text,_that.reasoning,_that.tokens,_that.tokensPerSecond,_that.ttftMs,_that.latencyMs,_that.promptTokens,_that.finishReason,_that.error);case _:
   return orElse();
 
 }
@@ -193,10 +196,10 @@ return $default(_that.index,_that.status,_that.text,_that.reasoning,_that.tokens
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int index,  BenchmarkRequestStatus status,  String text,  String reasoning,  int tokens,  double tokensPerSecond,  int? ttftMs,  int? latencyMs,  String? finishReason,  String? error)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int index,  BenchmarkRequestStatus status,  String text,  String reasoning,  int tokens,  double tokensPerSecond,  int? ttftMs,  int? latencyMs,  int? promptTokens,  String? finishReason,  String? error)  $default,) {final _that = this;
 switch (_that) {
 case _BenchmarkRequest():
-return $default(_that.index,_that.status,_that.text,_that.reasoning,_that.tokens,_that.tokensPerSecond,_that.ttftMs,_that.latencyMs,_that.finishReason,_that.error);case _:
+return $default(_that.index,_that.status,_that.text,_that.reasoning,_that.tokens,_that.tokensPerSecond,_that.ttftMs,_that.latencyMs,_that.promptTokens,_that.finishReason,_that.error);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -213,10 +216,10 @@ return $default(_that.index,_that.status,_that.text,_that.reasoning,_that.tokens
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int index,  BenchmarkRequestStatus status,  String text,  String reasoning,  int tokens,  double tokensPerSecond,  int? ttftMs,  int? latencyMs,  String? finishReason,  String? error)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int index,  BenchmarkRequestStatus status,  String text,  String reasoning,  int tokens,  double tokensPerSecond,  int? ttftMs,  int? latencyMs,  int? promptTokens,  String? finishReason,  String? error)?  $default,) {final _that = this;
 switch (_that) {
 case _BenchmarkRequest() when $default != null:
-return $default(_that.index,_that.status,_that.text,_that.reasoning,_that.tokens,_that.tokensPerSecond,_that.ttftMs,_that.latencyMs,_that.finishReason,_that.error);case _:
+return $default(_that.index,_that.status,_that.text,_that.reasoning,_that.tokens,_that.tokensPerSecond,_that.ttftMs,_that.latencyMs,_that.promptTokens,_that.finishReason,_that.error);case _:
   return null;
 
 }
@@ -228,7 +231,7 @@ return $default(_that.index,_that.status,_that.text,_that.reasoning,_that.tokens
 
 
 class _BenchmarkRequest extends BenchmarkRequest {
-  const _BenchmarkRequest({required this.index, this.status = BenchmarkRequestStatus.queued, this.text = '', this.reasoning = '', this.tokens = 0, this.tokensPerSecond = 0, this.ttftMs, this.latencyMs, this.finishReason, this.error}): super._();
+  const _BenchmarkRequest({required this.index, this.status = BenchmarkRequestStatus.queued, this.text = '', this.reasoning = '', this.tokens = 0, this.tokensPerSecond = 0, this.ttftMs, this.latencyMs, this.promptTokens, this.finishReason, this.error}): super._();
   
 
 @override final  int index;
@@ -242,6 +245,9 @@ class _BenchmarkRequest extends BenchmarkRequest {
 @override@JsonKey() final  double tokensPerSecond;
 @override final  int? ttftMs;
 @override final  int? latencyMs;
+/// The prompt's length in tokens, as the server reported it (its usage);
+/// null when it didn't.
+@override final  int? promptTokens;
 /// The server's `finish_reason` for the reply, once one arrived
 /// (`stop`, `length`, `tool_calls`, …).
 @override final  String? finishReason;
@@ -259,18 +265,18 @@ _$BenchmarkRequestCopyWith<_BenchmarkRequest> get copyWith => __$BenchmarkReques
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BenchmarkRequest&&(identical(other.index, index) || other.index == index)&&(identical(other.status, status) || other.status == status)&&(identical(other.text, text) || other.text == text)&&(identical(other.reasoning, reasoning) || other.reasoning == reasoning)&&(identical(other.tokens, tokens) || other.tokens == tokens)&&(identical(other.tokensPerSecond, tokensPerSecond) || other.tokensPerSecond == tokensPerSecond)&&(identical(other.ttftMs, ttftMs) || other.ttftMs == ttftMs)&&(identical(other.latencyMs, latencyMs) || other.latencyMs == latencyMs)&&(identical(other.finishReason, finishReason) || other.finishReason == finishReason)&&(identical(other.error, error) || other.error == error));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BenchmarkRequest&&(identical(other.index, index) || other.index == index)&&(identical(other.status, status) || other.status == status)&&(identical(other.text, text) || other.text == text)&&(identical(other.reasoning, reasoning) || other.reasoning == reasoning)&&(identical(other.tokens, tokens) || other.tokens == tokens)&&(identical(other.tokensPerSecond, tokensPerSecond) || other.tokensPerSecond == tokensPerSecond)&&(identical(other.ttftMs, ttftMs) || other.ttftMs == ttftMs)&&(identical(other.latencyMs, latencyMs) || other.latencyMs == latencyMs)&&(identical(other.promptTokens, promptTokens) || other.promptTokens == promptTokens)&&(identical(other.finishReason, finishReason) || other.finishReason == finishReason)&&(identical(other.error, error) || other.error == error));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,index,status,text,reasoning,tokens,tokensPerSecond,ttftMs,latencyMs,finishReason,error);
+    return Object.hash(runtimeType,index,status,text,reasoning,tokens,tokensPerSecond,ttftMs,latencyMs,promptTokens,finishReason,error);
 }
 
 @override
 String toString() {
-    return 'BenchmarkRequest(index: $index, status: $status, text: $text, reasoning: $reasoning, tokens: $tokens, tokensPerSecond: $tokensPerSecond, ttftMs: $ttftMs, latencyMs: $latencyMs, finishReason: $finishReason, error: $error)';
+    return 'BenchmarkRequest(index: $index, status: $status, text: $text, reasoning: $reasoning, tokens: $tokens, tokensPerSecond: $tokensPerSecond, ttftMs: $ttftMs, latencyMs: $latencyMs, promptTokens: $promptTokens, finishReason: $finishReason, error: $error)';
 }
 
 
@@ -281,7 +287,7 @@ abstract mixin class _$BenchmarkRequestCopyWith<$Res> implements $BenchmarkReque
   factory _$BenchmarkRequestCopyWith(_BenchmarkRequest value, $Res Function(_BenchmarkRequest) _then) = __$BenchmarkRequestCopyWithImpl;
 @override @useResult
 $Res call({
- int index, BenchmarkRequestStatus status, String text, String reasoning, int tokens, double tokensPerSecond, int? ttftMs, int? latencyMs, String? finishReason, String? error
+ int index, BenchmarkRequestStatus status, String text, String reasoning, int tokens, double tokensPerSecond, int? ttftMs, int? latencyMs, int? promptTokens, String? finishReason, String? error
 });
 
 
@@ -298,7 +304,7 @@ class __$BenchmarkRequestCopyWithImpl<$Res>
 
 /// Create a copy of BenchmarkRequest
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? index = null,Object? status = null,Object? text = null,Object? reasoning = null,Object? tokens = null,Object? tokensPerSecond = null,Object? ttftMs = freezed,Object? latencyMs = freezed,Object? finishReason = freezed,Object? error = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? index = null,Object? status = null,Object? text = null,Object? reasoning = null,Object? tokens = null,Object? tokensPerSecond = null,Object? ttftMs = freezed,Object? latencyMs = freezed,Object? promptTokens = freezed,Object? finishReason = freezed,Object? error = freezed,}) {
   return _then(_BenchmarkRequest(
 index: null == index ? _self.index : index // ignore: cast_nullable_to_non_nullable
 as int,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
@@ -308,6 +314,7 @@ as String,tokens: null == tokens ? _self.tokens : tokens // ignore: cast_nullabl
 as int,tokensPerSecond: null == tokensPerSecond ? _self.tokensPerSecond : tokensPerSecond // ignore: cast_nullable_to_non_nullable
 as double,ttftMs: freezed == ttftMs ? _self.ttftMs : ttftMs // ignore: cast_nullable_to_non_nullable
 as int?,latencyMs: freezed == latencyMs ? _self.latencyMs : latencyMs // ignore: cast_nullable_to_non_nullable
+as int?,promptTokens: freezed == promptTokens ? _self.promptTokens : promptTokens // ignore: cast_nullable_to_non_nullable
 as int?,finishReason: freezed == finishReason ? _self.finishReason : finishReason // ignore: cast_nullable_to_non_nullable
 as String?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
 as String?,
@@ -335,7 +342,12 @@ mixin _$BenchmarkRun {
 /// SGLang): every reply the same length, for comparable runs.
  bool get ignoreEos;/// Sent as `reasoning_effort`: a name ("low", "high", …) or, for llmd, a
 /// 0–100 budget. Empty = not sent: the server's default.
- String get reasoningEffort;/// Bumped each time a new batch is started. Chats opened from a request
+ String get reasoningEffort;/// The Context field: each request's prompt is a haystack about this many
+/// tokens long, with a passcode in it to recall (see [LongContext]). Null
+/// = off: the prompt as written.
+ int? get contextTokens;/// The current batch's context, when it was sent with one: what its
+/// replies are checked against (see [recalled]).
+ LongContext? get sentContext;/// Bumped each time a new batch is started. Chats opened from a request
 /// key their seed to this, so they reset when the run they came from is
 /// replaced.
  int get runToken; List<BenchmarkRequest> get requests;/// Throughput samples over the run, for the charts (see [BenchmarkSample]).
@@ -351,20 +363,20 @@ $BenchmarkRunCopyWith<BenchmarkRun> get copyWith => _$BenchmarkRunCopyWithImpl<B
 @override
 bool operator ==(Object other) {
   final _this = this as BenchmarkRun;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is BenchmarkRun&&(identical(other.prompt, _this.prompt) || other.prompt == _this.prompt)&&(identical(other.batchSize, _this.batchSize) || other.batchSize == _this.batchSize)&&(identical(other.maxTokens, _this.maxTokens) || other.maxTokens == _this.maxTokens)&&(identical(other.temperature, _this.temperature) || other.temperature == _this.temperature)&&(identical(other.model, _this.model) || other.model == _this.model)&&(identical(other.sentModel, _this.sentModel) || other.sentModel == _this.sentModel)&&const DeepCollectionEquality().equals(other.serverModels, _this.serverModels)&&(identical(other.startError, _this.startError) || other.startError == _this.startError)&&(identical(other.ignoreEos, _this.ignoreEos) || other.ignoreEos == _this.ignoreEos)&&(identical(other.reasoningEffort, _this.reasoningEffort) || other.reasoningEffort == _this.reasoningEffort)&&(identical(other.runToken, _this.runToken) || other.runToken == _this.runToken)&&const DeepCollectionEquality().equals(other.requests, _this.requests)&&const DeepCollectionEquality().equals(other.samples, _this.samples)&&(identical(other.isRunning, _this.isRunning) || other.isRunning == _this.isRunning)&&(identical(other.elapsed, _this.elapsed) || other.elapsed == _this.elapsed)&&(identical(other.frozenAggregate, _this.frozenAggregate) || other.frozenAggregate == _this.frozenAggregate));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BenchmarkRun&&(identical(other.prompt, _this.prompt) || other.prompt == _this.prompt)&&(identical(other.batchSize, _this.batchSize) || other.batchSize == _this.batchSize)&&(identical(other.maxTokens, _this.maxTokens) || other.maxTokens == _this.maxTokens)&&(identical(other.temperature, _this.temperature) || other.temperature == _this.temperature)&&(identical(other.model, _this.model) || other.model == _this.model)&&(identical(other.sentModel, _this.sentModel) || other.sentModel == _this.sentModel)&&const DeepCollectionEquality().equals(other.serverModels, _this.serverModels)&&(identical(other.startError, _this.startError) || other.startError == _this.startError)&&(identical(other.ignoreEos, _this.ignoreEos) || other.ignoreEos == _this.ignoreEos)&&(identical(other.reasoningEffort, _this.reasoningEffort) || other.reasoningEffort == _this.reasoningEffort)&&(identical(other.contextTokens, _this.contextTokens) || other.contextTokens == _this.contextTokens)&&(identical(other.sentContext, _this.sentContext) || other.sentContext == _this.sentContext)&&(identical(other.runToken, _this.runToken) || other.runToken == _this.runToken)&&const DeepCollectionEquality().equals(other.requests, _this.requests)&&const DeepCollectionEquality().equals(other.samples, _this.samples)&&(identical(other.isRunning, _this.isRunning) || other.isRunning == _this.isRunning)&&(identical(other.elapsed, _this.elapsed) || other.elapsed == _this.elapsed)&&(identical(other.frozenAggregate, _this.frozenAggregate) || other.frozenAggregate == _this.frozenAggregate));
 }
 
 
 @override
 int get hashCode {
   final _this = this as BenchmarkRun;
-  return Object.hash(runtimeType,_this.prompt,_this.batchSize,_this.maxTokens,_this.temperature,_this.model,_this.sentModel,const DeepCollectionEquality().hash(_this.serverModels),_this.startError,_this.ignoreEos,_this.reasoningEffort,_this.runToken,const DeepCollectionEquality().hash(_this.requests),const DeepCollectionEquality().hash(_this.samples),_this.isRunning,_this.elapsed,_this.frozenAggregate);
+  return Object.hash(runtimeType,_this.prompt,_this.batchSize,_this.maxTokens,_this.temperature,_this.model,_this.sentModel,const DeepCollectionEquality().hash(_this.serverModels),_this.startError,_this.ignoreEos,_this.reasoningEffort,_this.contextTokens,_this.sentContext,_this.runToken,const DeepCollectionEquality().hash(_this.requests),const DeepCollectionEquality().hash(_this.samples),_this.isRunning,_this.elapsed,_this.frozenAggregate);
 }
 
 @override
 String toString() {
   final _this = this as BenchmarkRun;
-  return 'BenchmarkRun(prompt: ${_this.prompt}, batchSize: ${_this.batchSize}, maxTokens: ${_this.maxTokens}, temperature: ${_this.temperature}, model: ${_this.model}, sentModel: ${_this.sentModel}, serverModels: ${_this.serverModels}, startError: ${_this.startError}, ignoreEos: ${_this.ignoreEos}, reasoningEffort: ${_this.reasoningEffort}, runToken: ${_this.runToken}, requests: ${_this.requests}, samples: ${_this.samples}, isRunning: ${_this.isRunning}, elapsed: ${_this.elapsed}, frozenAggregate: ${_this.frozenAggregate})';
+  return 'BenchmarkRun(prompt: ${_this.prompt}, batchSize: ${_this.batchSize}, maxTokens: ${_this.maxTokens}, temperature: ${_this.temperature}, model: ${_this.model}, sentModel: ${_this.sentModel}, serverModels: ${_this.serverModels}, startError: ${_this.startError}, ignoreEos: ${_this.ignoreEos}, reasoningEffort: ${_this.reasoningEffort}, contextTokens: ${_this.contextTokens}, sentContext: ${_this.sentContext}, runToken: ${_this.runToken}, requests: ${_this.requests}, samples: ${_this.samples}, isRunning: ${_this.isRunning}, elapsed: ${_this.elapsed}, frozenAggregate: ${_this.frozenAggregate})';
 }
 
 
@@ -375,7 +387,7 @@ abstract mixin class $BenchmarkRunCopyWith<$Res>  {
   factory $BenchmarkRunCopyWith(BenchmarkRun value, $Res Function(BenchmarkRun) _then) = _$BenchmarkRunCopyWithImpl;
 @useResult
 $Res call({
- String prompt, int batchSize, int? maxTokens, double? temperature, String model, String sentModel, List<String>? serverModels, String? startError, bool ignoreEos, String reasoningEffort, int runToken, List<BenchmarkRequest> requests, List<BenchmarkSample> samples, bool isRunning, Duration elapsed, double frozenAggregate
+ String prompt, int batchSize, int? maxTokens, double? temperature, String model, String sentModel, List<String>? serverModels, String? startError, bool ignoreEos, String reasoningEffort, int? contextTokens, LongContext? sentContext, int runToken, List<BenchmarkRequest> requests, List<BenchmarkSample> samples, bool isRunning, Duration elapsed, double frozenAggregate
 });
 
 
@@ -392,7 +404,7 @@ class _$BenchmarkRunCopyWithImpl<$Res>
 
 /// Create a copy of BenchmarkRun
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? prompt = null,Object? batchSize = null,Object? maxTokens = freezed,Object? temperature = freezed,Object? model = null,Object? sentModel = null,Object? serverModels = freezed,Object? startError = freezed,Object? ignoreEos = null,Object? reasoningEffort = null,Object? runToken = null,Object? requests = null,Object? samples = null,Object? isRunning = null,Object? elapsed = null,Object? frozenAggregate = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? prompt = null,Object? batchSize = null,Object? maxTokens = freezed,Object? temperature = freezed,Object? model = null,Object? sentModel = null,Object? serverModels = freezed,Object? startError = freezed,Object? ignoreEos = null,Object? reasoningEffort = null,Object? contextTokens = freezed,Object? sentContext = freezed,Object? runToken = null,Object? requests = null,Object? samples = null,Object? isRunning = null,Object? elapsed = null,Object? frozenAggregate = null,}) {
   return _then(BenchmarkRun(
 prompt: null == prompt ? _self.prompt : prompt // ignore: cast_nullable_to_non_nullable
 as String,batchSize: null == batchSize ? _self.batchSize : batchSize // ignore: cast_nullable_to_non_nullable
@@ -404,7 +416,9 @@ as String,serverModels: freezed == serverModels ? _self.serverModels : serverMod
 as List<String>?,startError: freezed == startError ? _self.startError : startError // ignore: cast_nullable_to_non_nullable
 as String?,ignoreEos: null == ignoreEos ? _self.ignoreEos : ignoreEos // ignore: cast_nullable_to_non_nullable
 as bool,reasoningEffort: null == reasoningEffort ? _self.reasoningEffort : reasoningEffort // ignore: cast_nullable_to_non_nullable
-as String,runToken: null == runToken ? _self.runToken : runToken // ignore: cast_nullable_to_non_nullable
+as String,contextTokens: freezed == contextTokens ? _self.contextTokens : contextTokens // ignore: cast_nullable_to_non_nullable
+as int?,sentContext: freezed == sentContext ? _self.sentContext : sentContext // ignore: cast_nullable_to_non_nullable
+as LongContext?,runToken: null == runToken ? _self.runToken : runToken // ignore: cast_nullable_to_non_nullable
 as int,requests: null == requests ? _self.requests : requests // ignore: cast_nullable_to_non_nullable
 as List<BenchmarkRequest>,samples: null == samples ? _self.samples : samples // ignore: cast_nullable_to_non_nullable
 as List<BenchmarkSample>,isRunning: null == isRunning ? _self.isRunning : isRunning // ignore: cast_nullable_to_non_nullable
@@ -495,10 +509,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String prompt,  int batchSize,  int? maxTokens,  double? temperature,  String model,  String sentModel,  List<String>? serverModels,  String? startError,  bool ignoreEos,  String reasoningEffort,  int runToken,  List<BenchmarkRequest> requests,  List<BenchmarkSample> samples,  bool isRunning,  Duration elapsed,  double frozenAggregate)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String prompt,  int batchSize,  int? maxTokens,  double? temperature,  String model,  String sentModel,  List<String>? serverModels,  String? startError,  bool ignoreEos,  String reasoningEffort,  int? contextTokens,  LongContext? sentContext,  int runToken,  List<BenchmarkRequest> requests,  List<BenchmarkSample> samples,  bool isRunning,  Duration elapsed,  double frozenAggregate)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _BenchmarkRun() when $default != null:
-return $default(_that.prompt,_that.batchSize,_that.maxTokens,_that.temperature,_that.model,_that.sentModel,_that.serverModels,_that.startError,_that.ignoreEos,_that.reasoningEffort,_that.runToken,_that.requests,_that.samples,_that.isRunning,_that.elapsed,_that.frozenAggregate);case _:
+return $default(_that.prompt,_that.batchSize,_that.maxTokens,_that.temperature,_that.model,_that.sentModel,_that.serverModels,_that.startError,_that.ignoreEos,_that.reasoningEffort,_that.contextTokens,_that.sentContext,_that.runToken,_that.requests,_that.samples,_that.isRunning,_that.elapsed,_that.frozenAggregate);case _:
   return orElse();
 
 }
@@ -516,10 +530,10 @@ return $default(_that.prompt,_that.batchSize,_that.maxTokens,_that.temperature,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String prompt,  int batchSize,  int? maxTokens,  double? temperature,  String model,  String sentModel,  List<String>? serverModels,  String? startError,  bool ignoreEos,  String reasoningEffort,  int runToken,  List<BenchmarkRequest> requests,  List<BenchmarkSample> samples,  bool isRunning,  Duration elapsed,  double frozenAggregate)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String prompt,  int batchSize,  int? maxTokens,  double? temperature,  String model,  String sentModel,  List<String>? serverModels,  String? startError,  bool ignoreEos,  String reasoningEffort,  int? contextTokens,  LongContext? sentContext,  int runToken,  List<BenchmarkRequest> requests,  List<BenchmarkSample> samples,  bool isRunning,  Duration elapsed,  double frozenAggregate)  $default,) {final _that = this;
 switch (_that) {
 case _BenchmarkRun():
-return $default(_that.prompt,_that.batchSize,_that.maxTokens,_that.temperature,_that.model,_that.sentModel,_that.serverModels,_that.startError,_that.ignoreEos,_that.reasoningEffort,_that.runToken,_that.requests,_that.samples,_that.isRunning,_that.elapsed,_that.frozenAggregate);case _:
+return $default(_that.prompt,_that.batchSize,_that.maxTokens,_that.temperature,_that.model,_that.sentModel,_that.serverModels,_that.startError,_that.ignoreEos,_that.reasoningEffort,_that.contextTokens,_that.sentContext,_that.runToken,_that.requests,_that.samples,_that.isRunning,_that.elapsed,_that.frozenAggregate);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -536,10 +550,10 @@ return $default(_that.prompt,_that.batchSize,_that.maxTokens,_that.temperature,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String prompt,  int batchSize,  int? maxTokens,  double? temperature,  String model,  String sentModel,  List<String>? serverModels,  String? startError,  bool ignoreEos,  String reasoningEffort,  int runToken,  List<BenchmarkRequest> requests,  List<BenchmarkSample> samples,  bool isRunning,  Duration elapsed,  double frozenAggregate)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String prompt,  int batchSize,  int? maxTokens,  double? temperature,  String model,  String sentModel,  List<String>? serverModels,  String? startError,  bool ignoreEos,  String reasoningEffort,  int? contextTokens,  LongContext? sentContext,  int runToken,  List<BenchmarkRequest> requests,  List<BenchmarkSample> samples,  bool isRunning,  Duration elapsed,  double frozenAggregate)?  $default,) {final _that = this;
 switch (_that) {
 case _BenchmarkRun() when $default != null:
-return $default(_that.prompt,_that.batchSize,_that.maxTokens,_that.temperature,_that.model,_that.sentModel,_that.serverModels,_that.startError,_that.ignoreEos,_that.reasoningEffort,_that.runToken,_that.requests,_that.samples,_that.isRunning,_that.elapsed,_that.frozenAggregate);case _:
+return $default(_that.prompt,_that.batchSize,_that.maxTokens,_that.temperature,_that.model,_that.sentModel,_that.serverModels,_that.startError,_that.ignoreEos,_that.reasoningEffort,_that.contextTokens,_that.sentContext,_that.runToken,_that.requests,_that.samples,_that.isRunning,_that.elapsed,_that.frozenAggregate);case _:
   return null;
 
 }
@@ -551,7 +565,7 @@ return $default(_that.prompt,_that.batchSize,_that.maxTokens,_that.temperature,_
 
 
 class _BenchmarkRun extends BenchmarkRun {
-  const _BenchmarkRun({required this.prompt, required this.batchSize, this.maxTokens, this.temperature, this.model = '', this.sentModel = '',  List<String>? serverModels, this.startError, this.ignoreEos = false, this.reasoningEffort = '', this.runToken = 0,  List<BenchmarkRequest> requests = const <BenchmarkRequest>[],  List<BenchmarkSample> samples = const <BenchmarkSample>[], this.isRunning = false, this.elapsed = Duration.zero, this.frozenAggregate = 0.0}): _serverModels = serverModels,_requests = requests,_samples = samples,super._();
+  const _BenchmarkRun({required this.prompt, required this.batchSize, this.maxTokens, this.temperature, this.model = '', this.sentModel = '',  List<String>? serverModels, this.startError, this.ignoreEos = false, this.reasoningEffort = '', this.contextTokens, this.sentContext, this.runToken = 0,  List<BenchmarkRequest> requests = const <BenchmarkRequest>[],  List<BenchmarkSample> samples = const <BenchmarkSample>[], this.isRunning = false, this.elapsed = Duration.zero, this.frozenAggregate = 0.0}): _serverModels = serverModels,_requests = requests,_samples = samples,super._();
   
 
 @override final  String prompt;
@@ -589,6 +603,13 @@ class _BenchmarkRun extends BenchmarkRun {
 /// Sent as `reasoning_effort`: a name ("low", "high", …) or, for llmd, a
 /// 0–100 budget. Empty = not sent: the server's default.
 @override@JsonKey() final  String reasoningEffort;
+/// The Context field: each request's prompt is a haystack about this many
+/// tokens long, with a passcode in it to recall (see [LongContext]). Null
+/// = off: the prompt as written.
+@override final  int? contextTokens;
+/// The current batch's context, when it was sent with one: what its
+/// replies are checked against (see [recalled]).
+@override final  LongContext? sentContext;
 /// Bumped each time a new batch is started. Chats opened from a request
 /// key their seed to this, so they reset when the run they came from is
 /// replaced.
@@ -623,18 +644,18 @@ _$BenchmarkRunCopyWith<_BenchmarkRun> get copyWith => __$BenchmarkRunCopyWithImp
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BenchmarkRun&&(identical(other.prompt, prompt) || other.prompt == prompt)&&(identical(other.batchSize, batchSize) || other.batchSize == batchSize)&&(identical(other.maxTokens, maxTokens) || other.maxTokens == maxTokens)&&(identical(other.temperature, temperature) || other.temperature == temperature)&&(identical(other.model, model) || other.model == model)&&(identical(other.sentModel, sentModel) || other.sentModel == sentModel)&&const DeepCollectionEquality().equals(other.serverModels, _serverModels)&&(identical(other.startError, startError) || other.startError == startError)&&(identical(other.ignoreEos, ignoreEos) || other.ignoreEos == ignoreEos)&&(identical(other.reasoningEffort, reasoningEffort) || other.reasoningEffort == reasoningEffort)&&(identical(other.runToken, runToken) || other.runToken == runToken)&&const DeepCollectionEquality().equals(other.requests, _requests)&&const DeepCollectionEquality().equals(other.samples, _samples)&&(identical(other.isRunning, isRunning) || other.isRunning == isRunning)&&(identical(other.elapsed, elapsed) || other.elapsed == elapsed)&&(identical(other.frozenAggregate, frozenAggregate) || other.frozenAggregate == frozenAggregate));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BenchmarkRun&&(identical(other.prompt, prompt) || other.prompt == prompt)&&(identical(other.batchSize, batchSize) || other.batchSize == batchSize)&&(identical(other.maxTokens, maxTokens) || other.maxTokens == maxTokens)&&(identical(other.temperature, temperature) || other.temperature == temperature)&&(identical(other.model, model) || other.model == model)&&(identical(other.sentModel, sentModel) || other.sentModel == sentModel)&&const DeepCollectionEquality().equals(other.serverModels, _serverModels)&&(identical(other.startError, startError) || other.startError == startError)&&(identical(other.ignoreEos, ignoreEos) || other.ignoreEos == ignoreEos)&&(identical(other.reasoningEffort, reasoningEffort) || other.reasoningEffort == reasoningEffort)&&(identical(other.contextTokens, contextTokens) || other.contextTokens == contextTokens)&&(identical(other.sentContext, sentContext) || other.sentContext == sentContext)&&(identical(other.runToken, runToken) || other.runToken == runToken)&&const DeepCollectionEquality().equals(other.requests, _requests)&&const DeepCollectionEquality().equals(other.samples, _samples)&&(identical(other.isRunning, isRunning) || other.isRunning == isRunning)&&(identical(other.elapsed, elapsed) || other.elapsed == elapsed)&&(identical(other.frozenAggregate, frozenAggregate) || other.frozenAggregate == frozenAggregate));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,prompt,batchSize,maxTokens,temperature,model,sentModel,const DeepCollectionEquality().hash(_serverModels),startError,ignoreEos,reasoningEffort,runToken,const DeepCollectionEquality().hash(_requests),const DeepCollectionEquality().hash(_samples),isRunning,elapsed,frozenAggregate);
+    return Object.hash(runtimeType,prompt,batchSize,maxTokens,temperature,model,sentModel,const DeepCollectionEquality().hash(_serverModels),startError,ignoreEos,reasoningEffort,contextTokens,sentContext,runToken,const DeepCollectionEquality().hash(_requests),const DeepCollectionEquality().hash(_samples),isRunning,elapsed,frozenAggregate);
 }
 
 @override
 String toString() {
-    return 'BenchmarkRun(prompt: $prompt, batchSize: $batchSize, maxTokens: $maxTokens, temperature: $temperature, model: $model, sentModel: $sentModel, serverModels: $serverModels, startError: $startError, ignoreEos: $ignoreEos, reasoningEffort: $reasoningEffort, runToken: $runToken, requests: $requests, samples: $samples, isRunning: $isRunning, elapsed: $elapsed, frozenAggregate: $frozenAggregate)';
+    return 'BenchmarkRun(prompt: $prompt, batchSize: $batchSize, maxTokens: $maxTokens, temperature: $temperature, model: $model, sentModel: $sentModel, serverModels: $serverModels, startError: $startError, ignoreEos: $ignoreEos, reasoningEffort: $reasoningEffort, contextTokens: $contextTokens, sentContext: $sentContext, runToken: $runToken, requests: $requests, samples: $samples, isRunning: $isRunning, elapsed: $elapsed, frozenAggregate: $frozenAggregate)';
 }
 
 
@@ -645,7 +666,7 @@ abstract mixin class _$BenchmarkRunCopyWith<$Res> implements $BenchmarkRunCopyWi
   factory _$BenchmarkRunCopyWith(_BenchmarkRun value, $Res Function(_BenchmarkRun) _then) = __$BenchmarkRunCopyWithImpl;
 @override @useResult
 $Res call({
- String prompt, int batchSize, int? maxTokens, double? temperature, String model, String sentModel, List<String>? serverModels, String? startError, bool ignoreEos, String reasoningEffort, int runToken, List<BenchmarkRequest> requests, List<BenchmarkSample> samples, bool isRunning, Duration elapsed, double frozenAggregate
+ String prompt, int batchSize, int? maxTokens, double? temperature, String model, String sentModel, List<String>? serverModels, String? startError, bool ignoreEos, String reasoningEffort, int? contextTokens, LongContext? sentContext, int runToken, List<BenchmarkRequest> requests, List<BenchmarkSample> samples, bool isRunning, Duration elapsed, double frozenAggregate
 });
 
 
@@ -662,7 +683,7 @@ class __$BenchmarkRunCopyWithImpl<$Res>
 
 /// Create a copy of BenchmarkRun
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? prompt = null,Object? batchSize = null,Object? maxTokens = freezed,Object? temperature = freezed,Object? model = null,Object? sentModel = null,Object? serverModels = freezed,Object? startError = freezed,Object? ignoreEos = null,Object? reasoningEffort = null,Object? runToken = null,Object? requests = null,Object? samples = null,Object? isRunning = null,Object? elapsed = null,Object? frozenAggregate = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? prompt = null,Object? batchSize = null,Object? maxTokens = freezed,Object? temperature = freezed,Object? model = null,Object? sentModel = null,Object? serverModels = freezed,Object? startError = freezed,Object? ignoreEos = null,Object? reasoningEffort = null,Object? contextTokens = freezed,Object? sentContext = freezed,Object? runToken = null,Object? requests = null,Object? samples = null,Object? isRunning = null,Object? elapsed = null,Object? frozenAggregate = null,}) {
   return _then(_BenchmarkRun(
 prompt: null == prompt ? _self.prompt : prompt // ignore: cast_nullable_to_non_nullable
 as String,batchSize: null == batchSize ? _self.batchSize : batchSize // ignore: cast_nullable_to_non_nullable
@@ -674,7 +695,9 @@ as String,serverModels: freezed == serverModels ? _self._serverModels : serverMo
 as List<String>?,startError: freezed == startError ? _self.startError : startError // ignore: cast_nullable_to_non_nullable
 as String?,ignoreEos: null == ignoreEos ? _self.ignoreEos : ignoreEos // ignore: cast_nullable_to_non_nullable
 as bool,reasoningEffort: null == reasoningEffort ? _self.reasoningEffort : reasoningEffort // ignore: cast_nullable_to_non_nullable
-as String,runToken: null == runToken ? _self.runToken : runToken // ignore: cast_nullable_to_non_nullable
+as String,contextTokens: freezed == contextTokens ? _self.contextTokens : contextTokens // ignore: cast_nullable_to_non_nullable
+as int?,sentContext: freezed == sentContext ? _self.sentContext : sentContext // ignore: cast_nullable_to_non_nullable
+as LongContext?,runToken: null == runToken ? _self.runToken : runToken // ignore: cast_nullable_to_non_nullable
 as int,requests: null == requests ? _self._requests : requests // ignore: cast_nullable_to_non_nullable
 as List<BenchmarkRequest>,samples: null == samples ? _self._samples : samples // ignore: cast_nullable_to_non_nullable
 as List<BenchmarkSample>,isRunning: null == isRunning ? _self.isRunning : isRunning // ignore: cast_nullable_to_non_nullable

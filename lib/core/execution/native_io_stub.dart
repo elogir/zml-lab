@@ -1,6 +1,7 @@
 // Web stub: no dart:io, so chat streaming and health checks aren't available.
 // Benchmarking and machine probes are native-only.
 
+import '../util/long_context.dart';
 import 'chat_endpoint.dart';
 
 export 'chat_endpoint.dart';
@@ -9,6 +10,7 @@ typedef ChatToken = ({
   String? content,
   String? reasoning,
   int? completionTokens,
+  int? promptTokens,
   String? finishReason,
 });
 
@@ -32,6 +34,7 @@ typedef ChatBatchDelta = ({
   String reasoning,
   int chunks,
   int? completionTokens,
+  int? promptTokens,
   String? finishReason,
   bool done,
   int? endUs,
@@ -48,6 +51,7 @@ Stream<List<ChatBatchDelta>> streamChatBatch(
   String model = '',
   bool ignoreEos = false,
   String reasoningEffort = '',
+  LongContext? context,
   Duration interval = const Duration(milliseconds: 50),
 }) {
   final now = DateTime.now().microsecondsSinceEpoch;
@@ -61,6 +65,7 @@ Stream<List<ChatBatchDelta>> streamChatBatch(
         reasoning: '',
         chunks: 0,
         completionTokens: null,
+        promptTokens: null,
         finishReason: null,
         done: true,
         endUs: now,

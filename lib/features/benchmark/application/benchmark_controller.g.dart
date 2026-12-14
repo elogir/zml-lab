@@ -83,7 +83,7 @@ final class BenchmarkControllerProvider
 }
 
 String _$benchmarkControllerHash() =>
-    r'6f68c4316e16a03a8089aa96cba483f2ba731c7d';
+    r'ef73ea50a13157da512d702984752d7f600657b7';
 
 /// Drives a real benchmark run: fires [batchSize] concurrent streaming requests
 /// at the job's `/v1/chat/completions` endpoint and reports per-request and

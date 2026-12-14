@@ -4,18 +4,22 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zml_lab/core/execution/native_io.dart';
+import 'package:zml_lab/core/util/long_context.dart';
 import 'package:zml_lab/features/benchmark/application/benchmark_controller.dart';
 import 'package:zml_lab/models/benchmark.dart';
 
 /// A minimal OpenAI-style streaming endpoint: every request gets [words]
 /// content deltas ("w0 ", "w1 ", …), a stop, then [DONE]. Request bodies go
 /// to [bodies] when given. `/v1/models` lists [models] (read per request, so
-/// a test can change them).
+/// a test can change them). With [reply], every request gets what it returns
+/// for its body as one delta instead, then a usage chunk counting the prompt
+/// at 5 characters a token.
 Future<HttpServer> _fakeServer({
   required int words,
   Duration pace = const Duration(milliseconds: 3),
   List<Map<String, dynamic>>? bodies,
   List<String> models = const ['org/model'],
+  String Function(Map<String, dynamic> body)? reply,
 }) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   server.listen((req) async {
@@ -33,7 +37,8 @@ Future<HttpServer> _fakeServer({
       return;
     }
     final body = await utf8.decoder.bind(req).join();
-    bodies?.add(jsonDecode(body) as Map<String, dynamic>);
+    final json = jsonDecode(body) as Map<String, dynamic>;
+    bodies?.add(json);
     // Unbuffered, so each delta goes out as written (like a real server).
     final res = req.response
       ..bufferOutput = false
@@ -42,7 +47,22 @@ Future<HttpServer> _fakeServer({
         'data: ${jsonEncode({
           'choices': [choice],
         })}\n\n';
-    for (var i = 0; i < words; i++) {
+    if (reply != null) {
+      final messages = json['messages'] as List;
+      final prompt = (messages.last as Map)['content'] as String;
+      res.write(
+        event({
+          'delta': {'content': reply(json)},
+        }),
+      );
+      res.write(
+        'data: ${jsonEncode({
+          'choices': <Object>[],
+          'usage': {'prompt_tokens': prompt.length ~/ 5, 'completion_tokens': 1},
+        })}\n\n',
+      );
+    }
+    for (var i = 0; i < (reply == null ? words : 0); i++) {
       res.write(
         event({
           'delta': {'content': 'w$i '},
@@ -200,6 +220,91 @@ void main() {
       await runBatch();
       expect(bodies, hasLength(4));
       expect(bodies.any((b) => b.containsKey('ignore_eos')), isFalse);
+    });
+  });
+
+  testWidgets('a context sends each request its own long prompt', (
+    tester,
+  ) async {
+    final mocked = HttpOverrides.current;
+    HttpOverrides.global = null;
+    addTearDown(() => HttpOverrides.global = mocked);
+
+    await tester.runAsync(() async {
+      final bodies = <Map<String, dynamic>>[];
+      final code = RegExp(r'passcode for this document is (\d+)');
+      // Every reply but the first's gives its passcode.
+      final server = await _fakeServer(
+        words: 0,
+        bodies: bodies,
+        reply: (b) {
+          final m = ((b['messages'] as List).last as Map)['content'] as String;
+          final found = code.firstMatch(m)?[1];
+          return found == null || m.contains('-1.\n')
+              ? 'no idea'
+              : '$found and then some';
+        },
+      );
+      addTearDown(() => server.close(force: true));
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final provider = benchmarkControllerProvider('t');
+      final controller = container.read(provider.notifier)
+        ..setBatchSize(4)
+        ..setPrompt('Say hi.')
+        ..setMaxTokens(100)
+        ..setContextTokens(parseContextTokens('8k'));
+      final endpoint = ChatEndpoint.hostPort('127.0.0.1', server.port);
+
+      Future<void> runBatch() async {
+        await controller.start(endpoint: endpoint);
+        final deadline = DateTime.now().add(const Duration(seconds: 10));
+        while (container.read(provider).isRunning &&
+            DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      }
+
+      await runBatch();
+      var run = container.read(provider);
+      expect(bodies, hasLength(4));
+      final prompts = [
+        for (final b in bodies)
+          ((b['messages'] as List).single as Map)['content'] as String,
+      ];
+      final seed = run.sentContext!.seed;
+      for (var i = 1; i <= 4; i++) {
+        final p = prompts.singleWhere((p) => p.contains('-$i.\n'));
+        expect(p, contains(LongContext.passcode(seed, i)));
+        expect(p, endsWith('Say hi.'));
+        // About 8k tokens (5 characters a token for the filler).
+        expect(p.length, inInclusiveRange(7000 * 5, 8192 * 5));
+      }
+      // No two prompts start alike: nothing for a prefix cache to share.
+      expect(prompts.map((p) => p.substring(0, 20)).toSet(), hasLength(4));
+      expect(run.recalled, 3);
+      expect(run.medianPromptTokens, isNotNull);
+      expect(run.requests.every((r) => r.promptTokens! > 7000), isTrue);
+
+      // Another batch, another seed: not the prompts the server has seen.
+      final firstPrompts = prompts.toSet();
+      bodies.clear();
+      await runBatch();
+      run = container.read(provider);
+      expect(run.sentContext!.seed, isNot(seed));
+      for (final b in bodies) {
+        final p = ((b['messages'] as List).single as Map)['content'];
+        expect(firstPrompts, isNot(contains(p)));
+      }
+
+      // Off: the prompt as written.
+      bodies.clear();
+      controller.setContextTokens(parseContextTokens(''));
+      await runBatch();
+      expect(container.read(provider).sentContext, isNull);
+      for (final b in bodies) {
+        expect(((b['messages'] as List).single as Map)['content'], 'Say hi.');
+      }
     });
   });
 

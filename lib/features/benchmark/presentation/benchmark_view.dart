@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/execution/native_io.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/util/image_clipboard.dart';
+import '../../../core/util/long_context.dart';
 import '../../../core/util/reasoning_effort.dart';
 import '../../../core/util/snapshot.dart';
 import '../../../core/widgets/widgets.dart';
@@ -61,6 +62,7 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
   late final TextEditingController _prompt;
   late final TextEditingController _batch;
   late final TextEditingController _maxTokens;
+  late final TextEditingController _context;
   late final TextEditingController _temperature;
   late final TextEditingController _model;
   late final TextEditingController _reasoning;
@@ -79,6 +81,12 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
     _prompt = TextEditingController(text: run.prompt);
     _batch = TextEditingController(text: '${run.batchSize}');
     _maxTokens = TextEditingController(text: run.maxTokens?.toString() ?? '');
+    _context = TextEditingController(
+      text: switch (run.contextTokens) {
+        final t? => formatContextTokens(t),
+        null => '',
+      },
+    );
     _temperature = TextEditingController(
       text: run.temperature?.toString() ?? '',
     );
@@ -110,6 +118,7 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
     _prompt.dispose();
     _batch.dispose();
     _maxTokens.dispose();
+    _context.dispose();
     _temperature.dispose();
     _model.dispose();
     _reasoning.dispose();
@@ -124,14 +133,21 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
 
   Future<void> _send() async {
     final target = widget.target;
-    final batch = ref.read(benchmarkControllerProvider(widget.jobId)).batchSize;
-    if (!target.selfHosted && batch > _confirmAbove) {
+    final run = ref.read(benchmarkControllerProvider(widget.jobId));
+    final batch = run.batchSize;
+    final tokens = run.contextTokens;
+    // A long context is billed by the token: asked about at any batch size.
+    if (!target.selfHosted && (batch > _confirmAbove || tokens != null)) {
+      final each = tokens == null
+          ? ''
+          : ', each with a prompt of about ${formatContextTokens(tokens)} '
+                'tokens,';
       final ok = await showConfirmDialog(
         context,
         title: 'Send $batch requests?',
         message:
             '${target.baseUrl.host} is a hosted API — a batch of $batch '
-            'requests may be billed per request and per token.',
+            'requests$each may be billed per request and per token.',
         confirmLabel: 'Send $batch',
       );
       if (!ok || !mounted) return;
@@ -187,6 +203,7 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
           prompt: _prompt,
           batch: _batch,
           maxTokens: _maxTokens,
+          contextField: _context,
           temperature: _temperature,
           model: _model,
           reasoning: _reasoning,
@@ -205,6 +222,8 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
           },
           onMaxTokensChanged: (v) =>
               _controller.setMaxTokens(int.tryParse(v.trim())),
+          onContextChanged: (v) =>
+              _controller.setContextTokens(parseContextTokens(v)),
           onTemperatureChanged: (v) =>
               _controller.setTemperature(double.tryParse(v.trim())),
           onModelChanged: _controller.setModel,
@@ -276,6 +295,7 @@ class _Controls extends StatelessWidget {
     required this.prompt,
     required this.batch,
     required this.maxTokens,
+    required this.contextField,
     required this.temperature,
     required this.model,
     required this.reasoning,
@@ -290,6 +310,7 @@ class _Controls extends StatelessWidget {
     required this.onPromptChanged,
     required this.onBatchChanged,
     required this.onMaxTokensChanged,
+    required this.onContextChanged,
     required this.onTemperatureChanged,
     required this.onModelChanged,
     required this.onReasoningChanged,
@@ -298,6 +319,7 @@ class _Controls extends StatelessWidget {
   final TextEditingController prompt;
   final TextEditingController batch;
   final TextEditingController maxTokens;
+  final TextEditingController contextField;
   final TextEditingController temperature;
   final TextEditingController model;
   final TextEditingController reasoning;
@@ -314,6 +336,7 @@ class _Controls extends StatelessWidget {
   final ValueChanged<String> onPromptChanged;
   final ValueChanged<String> onBatchChanged;
   final ValueChanged<String> onMaxTokensChanged;
+  final ValueChanged<String> onContextChanged;
   final ValueChanged<String> onTemperatureChanged;
   final ValueChanged<String> onModelChanged;
   final ValueChanged<String> onReasoningChanged;
@@ -339,6 +362,7 @@ class _Controls extends StatelessWidget {
         final oneRow = constraints.maxWidth >= _promptInlineWidth;
         final wide = constraints.maxWidth >= _oneLineWidth;
         final modelBesideSend = constraints.maxWidth >= _modelLineWidth;
+        final numbersInGrid = constraints.maxWidth < _numbersRowWidth;
         // Shares of the row: on one line the settings fill it in
         // proportion (Model + Send the biggest, so nothing balloons and
         // no gap trails Send); stacked, the numbers split it equally.
@@ -379,6 +403,19 @@ class _Controls extends StatelessWidget {
             2,
           ),
           const SizedBox(width: AppSpacing.md),
+          // A long prompt around the one written, this many tokens: empty =
+          // off. Presets 4k to 512k; any count (`100k`, `12000`) works.
+          number(
+            SettingField(
+              label: 'Context',
+              placeholder: 'off',
+              controller: contextField,
+              onChanged: onContextChanged,
+              presets: contextPresets,
+            ),
+            2,
+          ),
+          const SizedBox(width: AppSpacing.md),
           // Empty = the server's default temperature.
           number(
             SettingField(
@@ -403,6 +440,27 @@ class _Controls extends StatelessWidget {
             onChanged: onReasoningChanged,
           ),
         );
+        // Narrowest: two lines of two (Batch and Max tokens, Context and
+        // Temp), each still room for its number.
+        Widget numbersBlock() => numbersInGrid
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: numbers.sublist(0, 3)),
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(children: numbers.sublist(4)),
+                ],
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  ...numbers,
+                  if (modelBesideSend) ...[
+                    const SizedBox(width: AppSpacing.md),
+                    reasoningField,
+                  ],
+                ],
+              );
         // An override: empty sends the server's model when it serves just
         // one, `zml_model` when it lists none (llmd ignores the name; vLLM
         // requires the real one). The ▾ lists what it serves.
@@ -494,16 +552,7 @@ class _Controls extends StatelessWidget {
                 ],
               )
             else ...[
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  ...numbers,
-                  if (modelBesideSend) ...[
-                    const SizedBox(width: AppSpacing.md),
-                    reasoningField,
-                  ],
-                ],
-              ),
+              numbersBlock(),
               const SizedBox(height: AppSpacing.sm),
               if (modelBesideSend)
                 Row(children: [send])
@@ -556,15 +605,18 @@ class _Controls extends StatelessWidget {
 
   /// From this width the prompt joins the settings' row: beside the
   /// numbers, reasoning, model, Ignore EOS and Send, it still gets ~370 px.
-  static const _promptInlineWidth = 1600.0;
+  static const _promptInlineWidth = 1700.0;
 
   /// Below this the model and Send get a line of their own, under the
   /// numbers.
-  static const _oneLineWidth = 1030.0;
+  static const _oneLineWidth = 1130.0;
 
   /// Below this the model gets a line with reasoning, Ignore EOS and Send
   /// one under it.
-  static const _modelLineWidth = 480.0;
+  static const _modelLineWidth = 620.0;
+
+  /// Below this the four numbers take two lines.
+  static const _numbersRowWidth = 480.0;
 }
 
 /// After a run in which replies were cut off by a token limit — either the
@@ -672,6 +724,22 @@ class _AggregateBar extends StatelessWidget {
                   value: '${run.medianTtftMs}',
                   unit: 'ms',
                 ),
+                // The prompt's length as the server counted it: a long
+                // context's real size.
+                if (run.medianPromptTokens case final n?)
+                  _Stat(label: 'PROMPT', value: '$n', unit: 'tok'),
+                // How many replies found the passcode in their long prompt.
+                if (run.sentContext != null && run.requests.isNotEmpty)
+                  _Stat(
+                    label: 'RECALL',
+                    value: '${run.recalled}',
+                    unit: '/${run.requests.length}',
+                    valueColor: run.isRunning
+                        ? null
+                        : run.recalled == run.requests.length
+                        ? c.statusRunning
+                        : c.statusFailed,
+                  ),
                 _Stat(
                   label: 'ELAPSED',
                   value: (run.elapsed.inMilliseconds / 1000).toStringAsFixed(1),

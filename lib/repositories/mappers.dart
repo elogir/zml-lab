@@ -38,6 +38,7 @@ List<Map<String, Object?>> benchmarkRequestsToMaps(
       'tokensPerSecond': r.tokensPerSecond,
       'ttftMs': r.ttftMs,
       'latencyMs': r.latencyMs,
+      if (r.promptTokens != null) 'promptTokens': r.promptTokens,
       if (r.finishReason != null) 'finishReason': r.finishReason,
       if (r.error != null) 'error': r.error,
     },
@@ -74,6 +75,7 @@ List<BenchmarkRequest> benchmarkRequestsFromMaps(Object? decoded) {
       tokensPerSecond: (m['tokensPerSecond'] as num?)?.toDouble() ?? 0,
       ttftMs: (m['ttftMs'] as num?)?.toInt(),
       latencyMs: (m['latencyMs'] as num?)?.toInt(),
+      promptTokens: (m['promptTokens'] as num?)?.toInt(),
       finishReason: m['finishReason'] as String?,
       error: m['error'] as String?,
     );

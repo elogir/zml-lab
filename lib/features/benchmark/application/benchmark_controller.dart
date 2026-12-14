@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/scheduler.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/execution/native_io.dart';
+import '../../../core/util/long_context.dart';
 import '../../../models/benchmark.dart';
 import '../../../models/settings.dart';
 import '../../settings/application/settings_controller.dart';
@@ -23,6 +25,7 @@ class _Progress {
   final StringBuffer reasoning = StringBuffer(); // thinking output, if any
   int chunkTokens = 0; // fallback token count (content + reasoning deltas)
   int usageTokens = 0; // exact count from the server's usage, when present
+  int? promptTokens; // the prompt's length, from the server's usage
   String? finishReason; // the server's finish_reason, once the reply ends
   String? error; // why it failed, when it did
   BenchmarkRequestStatus status = BenchmarkRequestStatus.streaming;
@@ -163,6 +166,11 @@ class BenchmarkController extends _$BenchmarkController {
   /// Replies run to the token cap, past EOS.
   void setIgnoreEos(bool on) => state = state.copyWith(ignoreEos: on);
 
+  /// Null = off: the prompt as written.
+  void setContextTokens(int? tokens) => state = state.copyWith(
+    contextTokens: tokens == null || tokens < 1 ? null : tokens,
+  );
+
   /// Empty = not sent: the server's default.
   void setReasoningEffort(String effort) =>
       state = state.copyWith(reasoningEffort: effort.trim());
@@ -194,6 +202,15 @@ class BenchmarkController extends _$BenchmarkController {
     final prompt = state.prompt.trim().isEmpty
         ? defaultBenchmarkPrompt
         : state.prompt;
+    // A new seed each batch: its prompts aren't in the server's prefix cache.
+    final context = switch (state.contextTokens) {
+      final tokens? => LongContext(
+        tokens: tokens,
+        seed: math.Random().nextInt(1 << 31),
+        maxTokens: state.maxTokens,
+      ),
+      null => null,
+    };
     final now = DateTime.now();
     _startAt = now;
     _progs = List.generate(n, (i) => _Progress(index: i + 1, start: now));
@@ -204,6 +221,7 @@ class BenchmarkController extends _$BenchmarkController {
     state = state.copyWith(
       isRunning: true,
       sentModel: model,
+      sentContext: context,
       startError: null,
       elapsed: Duration.zero,
       frozenAggregate: 0,
@@ -231,6 +249,7 @@ class BenchmarkController extends _$BenchmarkController {
           model: model,
           ignoreEos: state.ignoreEos,
           reasoningEffort: state.reasoningEffort,
+          context: context,
           // Token-by-token for a small batch; coarser merges for a big one,
           // whose flushes back off anyway (see [_flushInterval]).
           interval: Duration(milliseconds: n <= 128 ? 16 : 33),
@@ -324,6 +343,7 @@ class BenchmarkController extends _$BenchmarkController {
       if (d.completionTokens != null && d.completionTokens! > 0) {
         p.usageTokens = d.completionTokens!;
       }
+      if (d.promptTokens != null) p.promptTokens = d.promptTokens;
       if (d.finishReason != null) p.finishReason = d.finishReason;
       p.dirty = true;
       if (d.done) {
@@ -439,6 +459,7 @@ class BenchmarkController extends _$BenchmarkController {
           latencyMs: p.status.isTerminal
               ? (p.endAt ?? now).difference(p.start).inMilliseconds
               : null,
+          promptTokens: p.promptTokens,
           finishReason: p.finishReason,
           error: p.error,
         ),
