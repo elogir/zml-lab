@@ -7,7 +7,8 @@ Finish a release; never redo it. A pushed tag is permanent. Once it is on origin
 - **Committed, not pushed.** Push master (step 6).
 - **Release commit made, not tagged.** Find the commit with
   `git log -1 -G'^version:' -- pubspec.yaml` and tag it:
-  `git tag -a vX.Y.Z -m vX.Y.Z <commit>`.
+  `git tag -a vX.Y.Z --cleanup=whitespace -F <changelog file> <commit>`,
+  with the changelog written as in SKILL.md step 5.
   If commits came after it and belong in the release, leave it untagged. Make a new release commit with the next patch instead.
 - **Tag local only.** Check `git ls-remote --tags origin vX.Y.Z` first. Then push master if it's ahead, then push the tag.
 - **Tag pushed, no workflow run.** Check that the tag matches `v<major>.<minor>.<patch>` and that `.github/workflows/release.yml` exists at the tagged commit. A tag pushed together with many others can miss its trigger. If no run ever appears, fix forward with the next patch rather than re-pushing the tag.

@@ -86,5 +86,5 @@ jobs:
           gh release create "$GITHUB_REF_NAME"
           zml-lab-macos.tar.gz zml-lab-macos.tar.gz.sig ZML-Lab.dmg
           --title "ZML-Lab $VERSION"
-          --generate-notes
+          --notes-from-tag
           --verify-tag

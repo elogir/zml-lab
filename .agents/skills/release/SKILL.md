@@ -5,7 +5,7 @@ description: Publish a ZML-Lab release. Takes the repo from wherever it stands t
 
 # Release ZML-Lab
 
-A release is an annotated `vX.Y.Z` tag on master. Pushing it runs `.github/workflows/release.yml`, which builds, code-signs and publishes three files: `ZML-Lab.dmg`, `zml-lab-macos.tar.gz` and `zml-lab-macos.tar.gz.sig`. Installed apps update themselves to the latest release.
+A release is an annotated `vX.Y.Z` tag on master whose message is the release's changelog. Pushing it runs `.github/workflows/release.yml`, which builds, code-signs and publishes three files: `ZML-Lab.dmg`, `zml-lab-macos.tar.gz` and `zml-lab-macos.tar.gz.sig`. Installed apps update themselves to the latest release.
 
 Rules for every step:
 - Release from `master` only. Never force-push.
@@ -88,7 +88,24 @@ Make the release commit:
 3. Subject: `ZML-Lab X.Y.Z`. Body: `pubspec version X.Y.Z+N, built by the vX.Y.Z tag.`
 4. Show the message first, as in step 4.
 
-Tag that commit: `git tag -a vX.Y.Z -m vX.Y.Z`.
+Tag that commit with the changelog as the tag's message (below).
+
+### Changelog
+
+Every release must have a changelog. It is the annotated tag's message: `release.yml` publishes it as the GitHub release's notes (`--notes-from-tag`), so a tag made with any other message ships a release without one.
+
+1. Read what changed: `git log --format='%h %s%n%n%b' <latest tag>..HEAD`.
+2. Write the changelog in Markdown for people who use the app, not for its developers:
+   - The first line is `ZML-Lab X.Y.Z`. Then a blank line, then one bullet per change a user would notice: what it does and where to find it in the app, in plain words.
+   - Group bullets under bold labels (`**New**`, `**Changed**`, `**Fixed**`) when there are several kinds. Don't use `#` headings.
+   - Fold the commits of one feature into a single bullet. Leave out the release commit, refactors, tests and changes to the release tooling, unless a user would notice them.
+   - End with `**Full Changelog**: https://github.com/<owner>/<repo>/compare/<latest tag>...vX.Y.Z`, taking `<owner>/<repo>` from `gh repo view --json nameWithOwner -q .nameWithOwner`.
+   - The repository rules above apply: it is public.
+3. Show the changelog to the user together with the release commit's message, and use their corrections.
+4. Write it to a file in the scratchpad, outside the repo, and tag with it:
+   `git tag -a vX.Y.Z --cleanup=whitespace -F <file>`.
+   `--cleanup=whitespace` keeps lines that start with `#`; git's default would drop them as comments.
+5. Check the tag's message with `git tag -l -n100 vX.Y.Z` before pushing.
 
 `release.yml` fails if the tag doesn't match pubspec's `X.Y.Z`. The bundle takes its version and build number from pubspec. `--dart-define=ZML_LAB_VERSION` comes from the tag; the updater reads it. Local builds don't have it, so they never update themselves.
 
@@ -118,6 +135,7 @@ The run takes about 10 minutes, so run the watch in the background.
 
 **On success**, run `gh release view vX.Y.Z` and report:
 - the release URL;
+- that its notes are the changelog. If they're missing (a tag made without one), set them with `gh release edit vX.Y.Z --notes-file <file>`. Never re-tag;
 - each asset with its size: `ZML-Lab.dmg`, `zml-lab-macos.tar.gz` and `zml-lab-macos.tar.gz.sig`;
 - the benchmarker build it ships (the pin's first 12 hex).
 
