@@ -168,7 +168,7 @@ class RunActions extends StatelessWidget {
 /// the parent sizes it. With [presets], a ▾ segment in the field opens a
 /// list of common values; with [loadPresets], the ▾ fetches them instead,
 /// filling the field directly when there's just one. Typing any value still
-/// works.
+/// works. [clearable] adds a × that empties the field while it has a value.
 class SettingField extends StatefulWidget {
   const SettingField({
     super.key,
@@ -179,6 +179,7 @@ class SettingField extends StatefulWidget {
     this.presets,
     this.loadPresets,
     this.noPresets = 'none found',
+    this.clearable = false,
   });
 
   final String? label;
@@ -190,6 +191,10 @@ class SettingField extends StatefulWidget {
 
   /// Shown in the menu when [loadPresets] finds nothing.
   final String noPresets;
+
+  /// A × in the field, while it has a value, empties it (back to its
+  /// [placeholder]'s meaning).
+  final bool clearable;
 
   @override
   State<SettingField> createState() => _SettingFieldState();
@@ -209,6 +214,11 @@ class _SettingFieldState extends State<SettingField> {
     widget.controller.text = value;
     widget.onChanged(value);
     _menu.hide();
+  }
+
+  void _clear() {
+    widget.controller.clear();
+    widget.onChanged('');
   }
 
   Future<void> _toggle() async {
@@ -259,9 +269,28 @@ class _SettingFieldState extends State<SettingField> {
       mono: true,
       placeholder: widget.placeholder,
       onChanged: widget.onChanged,
-      // Keeps the text clear of the dropdown segment laid over the right.
-      suffix: hasMenu
-          ? const SizedBox(width: _segmentWidth - AppSpacing.md + 4)
+      suffix: widget.clearable || hasMenu
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.clearable)
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: widget.controller,
+                    builder: (context, value, _) => value.text.isEmpty
+                        ? const SizedBox.shrink()
+                        : AppIconButton(
+                            icon: AppIcons.close,
+                            size: 12,
+                            padding: const EdgeInsets.all(2),
+                            onPressed: _clear,
+                          ),
+                  ),
+                // Keeps the text clear of the dropdown segment laid over
+                // the right.
+                if (hasMenu)
+                  const SizedBox(width: _segmentWidth - AppSpacing.md + 4),
+              ],
+            )
           : null,
     );
     if (presets != null) {
@@ -321,9 +350,8 @@ class _SettingFieldState extends State<SettingField> {
                 child: Align(
                   alignment: Alignment.topLeft,
                   child: ConstrainedBox(
-                    constraints: BoxConstraints.tightFor(
-                      width: menuWidth,
-                    ).copyWith(maxHeight: _menuMaxHeight(context)),
+                    constraints: BoxConstraints.tightFor(width: menuWidth)
+                        .copyWith(maxHeight: _menuMaxHeight(context)),
                     child: AppPanel(
                       color: c.surface,
                       padding: const EdgeInsets.all(AppSpacing.xs),

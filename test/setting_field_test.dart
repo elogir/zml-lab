@@ -149,4 +149,64 @@ void main() {
       expect(controller.text, isEmpty);
     });
   });
+
+  testWidgets('a clearable field shows × while it has a value', (tester) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    final changes = <String>[];
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xFF000000),
+        localizationsDelegates: const [
+          DefaultMaterialLocalizations.delegate,
+          DefaultWidgetsLocalizations.delegate,
+        ],
+        builder: (context, _) => AppTheme(
+          colors: AppColors.dark,
+          child: Overlay(
+            initialEntries: [
+              OverlayEntry(
+                builder: (context) => Center(
+                  child: SizedBox(
+                    width: 160,
+                    child: SettingField(
+                      label: 'Context',
+                      placeholder: 'off',
+                      controller: controller,
+                      onChanged: changes.add,
+                      presets: const ['4k', '8k'],
+                      clearable: true,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    Finder clear() => find.widgetWithIcon(AppIconButton, AppIcons.close);
+    expect(clear(), findsNothing);
+
+    // A preset picked: the × shows, left of the ▾.
+    final field = tester.getRect(find.byType(AppTextField));
+    await tester.tapAt(Offset(field.right - 8, field.center.dy));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('8k'));
+    await tester.pumpAndSettle();
+    expect(controller.text, '8k');
+    expect(clear(), findsOneWidget);
+    expect(tester.getRect(clear()).right, lessThan(field.right - 30));
+
+    await tester.tap(clear());
+    await tester.pump();
+    expect(controller.text, isEmpty);
+    expect(changes, ['8k', '']);
+    expect(clear(), findsNothing);
+
+    // Typed: the same.
+    await tester.enterText(find.byType(EditableText), '100k');
+    await tester.pump();
+    expect(clear(), findsOneWidget);
+  });
 }

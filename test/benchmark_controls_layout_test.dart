@@ -177,6 +177,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<AppTextField>(batchField).controller!.text, '1024');
       expect(find.text('512'), findsNothing); // the menu closed
+
+      // Filled, Max tokens and Context show their × and still fit.
+      for (final placeholder in ['∞', 'off']) {
+        final f = field((f) => f.placeholder == placeholder);
+        await tester.ensureVisible(f);
+        await tester.enterText(
+          find.descendant(of: f, matching: find.byType(EditableText)),
+          placeholder == '∞' ? '32768' : '512k',
+        );
+        await tester.pump();
+      }
+      expect(tester.takeException(), isNull);
+      expect(
+        find.widgetWithIcon(AppIconButton, AppIcons.close),
+        findsNWidgets(2),
+      );
     });
   }
 }
