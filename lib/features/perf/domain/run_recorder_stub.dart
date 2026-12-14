@@ -57,6 +57,16 @@ Future<void> exportRun({
   required String out,
 }) async => throw UnsupportedError('runs are exported by the desktop app');
 
+Future<List<int>> runFileWithMeta(
+  String runFile,
+  Map<String, Object?> meta,
+) async => throw UnsupportedError('runs are exported by the desktop app');
+
+Future<T> withStagedRunFile<T>(
+  List<int> bytes,
+  Future<T> Function(String file) use,
+) async => throw UnsupportedError('runs are imported by the desktop app');
+
 Future<void> rewriteRunMeta(String runFile, Map<String, Object?> meta) async =>
     throw UnsupportedError('run files are edited by the desktop app');
 

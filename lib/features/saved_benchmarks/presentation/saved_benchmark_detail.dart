@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,7 +16,9 @@ import '../../benchmark/presentation/benchmark_charts.dart';
 import '../../benchmark/presentation/benchmark_request_card.dart';
 import '../../benchmark/presentation/reasoning_view.dart';
 import '../../settings/application/settings_controller.dart';
+import '../domain/saved_entry.dart';
 import 'edit_run_dialog.dart';
+import 'export_runs_button.dart';
 import 'run_details_summary.dart';
 
 /// Opens a saved benchmark: its headline stats, the prompt, and every saved
@@ -187,6 +190,10 @@ class _DetailViewState extends ConsumerState<_DetailView> {
                         ],
                       ),
                     ),
+                    if (!kIsWeb) ...[
+                      ExportRunsButton(entries: [ChatEntry(b)], dense: true),
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
                     AppIconButton(
                       icon: AppIcons.close,
                       onPressed: () => Navigator.of(context).pop(),

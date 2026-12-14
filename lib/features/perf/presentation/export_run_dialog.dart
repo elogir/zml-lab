@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../models/run_meta.dart';
+import '../../saved_benchmarks/domain/saved_files.dart' show savedFileName;
 import '../domain/run_recorder.dart';
 import 'run_meta_form.dart';
 
@@ -21,15 +22,6 @@ Future<String?> showExportRunDialog(
   context,
   (context) => ExportRunDialog(runFile: runFile, overrides: overrides),
 );
-
-/// A file name for [label]: word characters, dots and dashes.
-String _fileName(String label) {
-  final slug = label
-      .replaceAll(RegExp(r'[^\w.\- ]+'), ' ')
-      .trim()
-      .replaceAll(RegExp(r'\s+'), '-');
-  return '${slug.isEmpty ? 'run' : slug}$runFileExtension';
-}
 
 class ExportRunDialog extends StatefulWidget {
   const ExportRunDialog({
@@ -83,7 +75,7 @@ class _ExportRunDialogState extends State<ExportRunDialog> {
 
   Future<void> _export() async {
     final location = await getSaveLocation(
-      suggestedName: _fileName(_fields['label']!.text),
+      suggestedName: savedFileName(_fields['label']!.text, runFileExtension),
       acceptedTypeGroups: const [
         XTypeGroup(label: 'Perf run', extensions: ['gz']),
       ],

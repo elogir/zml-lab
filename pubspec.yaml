@@ -55,6 +55,8 @@ dependencies:
   ffi: ^2.2.0
   crypto: ^3.0.7
   file_selector: ^1.1.0
+  # Saved benchmarks exported together, as one zip.
+  archive: ^4.0.0
   cryptography: ^2.9.0
   pasteboard: ^0.6.2
 dev_dependencies:

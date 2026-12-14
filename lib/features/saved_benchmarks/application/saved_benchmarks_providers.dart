@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:file_selector/file_selector.dart' show XFile;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/providers/undo_queue.dart';
@@ -9,6 +12,7 @@ import '../../../repositories/saved_benchmark_repository.dart';
 import '../../perf/domain/run_recorder.dart';
 import '../../perf/domain/run_report.dart';
 import '../domain/saved_entry.dart';
+import '../domain/saved_files.dart';
 
 part 'saved_benchmarks_providers.g.dart';
 
@@ -30,6 +34,34 @@ class RunImport {
 
   /// The files that couldn't be imported, and why.
   final failed = <(String file, String reason)>[];
+}
+
+/// [entries] as the files Export writes ([SavedFile]), names made
+/// distinct: a perf run as its recording, under the name and model it's
+/// shown with; what has no recording as JSON.
+Future<List<SavedFile>> savedRunFiles(Iterable<SavedEntry> entries) async =>
+    distinctNames([for (final e in entries) await _savedRunFile(e)]);
+
+Future<SavedFile> _savedRunFile(SavedEntry entry) async {
+  SavedFile json(String name, Map<String, Object?> doc) =>
+      (name: savedFileName(name, '.json'), bytes: utf8.encode(jsonEncode(doc)));
+  switch (entry) {
+    case ChatEntry(:final benchmark):
+      return json(benchmark.name, chatBenchmarkToJson(benchmark));
+    case PerfEntry(:final report):
+      if (!runFileExists(report.id)) {
+        return json(report.name, perfReportToJson(report));
+      }
+      final file = runFilePath(report.id);
+      final meta = withRunMetaFields(
+        await readRunMeta(file) ?? {},
+        perfShownMeta(report),
+      );
+      return (
+        name: savedFileName(report.name, runFileExtension),
+        bytes: await runFileWithMeta(file, meta),
+      );
+  }
 }
 
 /// Every saved run, perf reports first, each kind newest first.
@@ -91,51 +123,117 @@ class SavedBrowser extends _$SavedBrowser {
 
   void clearSelection() => state = state.copyWith(selected: const {});
 
-  /// Saves the perf runs in [files] (`.jsonl.gz`), each file kept as
-  /// its report's recording. A run already saved (the same `run_id`) is
-  /// skipped; a file that can't be read is reported, and the rest go in.
+  /// Saves the runs in [files]: perf run files (`.jsonl.gz`, each kept as
+  /// its report's recording), saved runs exported as JSON (`.json`, see
+  /// [savedRunFromJson]) and zips of those (`.zip`, from Export). A run
+  /// already saved (the same id) is skipped; a file that can't be read is
+  /// reported, and the rest go in.
   Future<RunImport> importRuns(Iterable<String> files) async {
-    final repo = ref.read(perfReportRepositoryProvider);
     final result = RunImport();
     for (final file in files) {
       final name = file.split(RegExp(r'[/\\]')).last;
-      final stem = name.replaceFirst(RegExp(r'(\.jsonl)?(\.gz)?$'), '');
-      try {
-        final meta = await readRunMeta(file);
-        if (meta == null) {
-          throw const FormatException('no meta line: not a run file');
+      await _attempt(result, name, () async {
+        final lower = name.toLowerCase();
+        if (lower.endsWith('.zip')) {
+          final inside = unzipSavedFiles(await XFile(file).readAsBytes());
+          if (inside.isEmpty) {
+            throw const FormatException('no saved runs in this zip');
+          }
+          for (final f in inside) {
+            await _attempt(
+              result,
+              '$name › ${f.name}',
+              () => f.name.toLowerCase().endsWith('.json')
+                  ? _importJson(f.bytes, result)
+                  : withStagedRunFile(
+                      f.bytes,
+                      (staged) => _importRunFile(staged, f.name, result),
+                    ),
+            );
+          }
+        } else if (lower.endsWith('.json')) {
+          await _importJson(await XFile(file).readAsBytes(), result);
+        } else {
+          await _importRunFile(file, name, result);
         }
-        final id = meta['run_id'];
-        // It names the file the run is kept in.
-        if (id is! String || !RegExp(r'^\w[\w.-]*$').hasMatch(id)) {
-          throw const FormatException('its meta.json has no usable run_id');
-        }
-        if (await repo.exists(id)) {
-          final label = runMetaField(meta, 'label');
-          result.duplicates.add(label.isEmpty ? stem : label);
-          continue;
-        }
-        final rows = await readRunRows(file);
-        if (rows.events.isEmpty) throw const FormatException('no events');
-        final report = reportFromRun(
-          meta,
-          rows,
-          fallbackName: stem,
-          fallbackDate: DateTime.now(),
-        );
-        await keepRunFile(file, id);
-        await repo.save(report);
-        result.imported.add(report.name);
-      } catch (e) {
-        result.failed.add((
-          name,
-          e is FormatException
-              ? e.message
-              : '$e'.replaceFirst(RegExp(r'^\w*(Exception|Error): '), ''),
-        ));
-      }
+      });
     }
     return result;
+  }
+
+  /// Runs [import], noting what failed under [name].
+  Future<void> _attempt(
+    RunImport result,
+    String name,
+    Future<void> Function() import,
+  ) async {
+    try {
+      await import();
+    } catch (e) {
+      result.failed.add((
+        name,
+        e is FormatException
+            ? e.message
+            : '$e'.replaceFirst(RegExp(r'^\w*(Exception|Error): '), ''),
+      ));
+    }
+  }
+
+  /// Saves the perf run [file] (named [name]), kept as its recording.
+  Future<void> _importRunFile(
+    String file,
+    String name,
+    RunImport result,
+  ) async {
+    final repo = ref.read(perfReportRepositoryProvider);
+    final stem = name.replaceFirst(RegExp(r'(\.jsonl)?(\.gz)?$'), '');
+    final meta = await readRunMeta(file);
+    if (meta == null) {
+      throw const FormatException('no meta line: not a run file');
+    }
+    final id = meta['run_id'];
+    // It names the file the run is kept in.
+    if (id is! String || !RegExp(r'^\w[\w.-]*$').hasMatch(id)) {
+      throw const FormatException('its meta.json has no usable run_id');
+    }
+    if (await repo.exists(id)) {
+      final label = runMetaField(meta, 'label');
+      result.duplicates.add(label.isEmpty ? stem : label);
+      return;
+    }
+    final rows = await readRunRows(file);
+    if (rows.events.isEmpty) throw const FormatException('no events');
+    final report = reportFromRun(
+      meta,
+      rows,
+      fallbackName: stem,
+      fallbackDate: DateTime.now(),
+    );
+    await keepRunFile(file, id);
+    await repo.save(report);
+    result.imported.add(report.name);
+  }
+
+  /// Saves the run exported as JSON in [bytes].
+  Future<void> _importJson(List<int> bytes, RunImport result) async {
+    switch (savedRunFromJson(bytes)) {
+      case final SavedBenchmark b:
+        final repo = ref.read(savedBenchmarkRepositoryProvider);
+        if (await repo.exists(b.id)) {
+          result.duplicates.add(b.name);
+        } else {
+          await repo.save(b);
+          result.imported.add(b.name);
+        }
+      case final PerfReport r:
+        final repo = ref.read(perfReportRepositoryProvider);
+        if (await repo.exists(r.id)) {
+          result.duplicates.add(r.name);
+        } else {
+          await repo.save(r);
+          result.imported.add(r.name);
+        }
+    }
   }
 
   /// Deletes [entries] (a perf report's recording with it) and drops them

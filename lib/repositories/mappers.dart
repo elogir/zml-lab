@@ -20,7 +20,14 @@ BenchmarkRequestStatus _benchmarkStatusFromName(String? name) {
 
 /// The benchmark's per-request responses persist as a JSON blob (no codegen on
 /// [BenchmarkRequest]); only the display-relevant fields are kept.
-String encodeBenchmarkRequests(List<BenchmarkRequest> requests) => jsonEncode([
+String encodeBenchmarkRequests(List<BenchmarkRequest> requests) =>
+    jsonEncode(benchmarkRequestsToMaps(requests));
+
+/// [requests] as the JSON objects [encodeBenchmarkRequests] writes (an
+/// exported chat benchmark holds them too).
+List<Map<String, Object?>> benchmarkRequestsToMaps(
+  List<BenchmarkRequest> requests,
+) => [
   for (final r in requests)
     {
       'index': r.index,
@@ -34,7 +41,7 @@ String encodeBenchmarkRequests(List<BenchmarkRequest> requests) => jsonEncode([
       if (r.finishReason != null) 'finishReason': r.finishReason,
       if (r.error != null) 'error': r.error,
     },
-]);
+];
 
 /// The throughput time-series persists as a compact JSON blob (see
 /// [BenchmarkSample.toMap]).
@@ -50,8 +57,12 @@ List<BenchmarkSample> decodeBenchmarkSamples(String json) {
       .toList();
 }
 
-List<BenchmarkRequest> decodeBenchmarkRequests(String json) {
-  final decoded = jsonDecode(json);
+List<BenchmarkRequest> decodeBenchmarkRequests(String json) =>
+    benchmarkRequestsFromMaps(jsonDecode(json));
+
+/// The requests in [decoded], a list of [benchmarkRequestsToMaps]' objects;
+/// anything else is none.
+List<BenchmarkRequest> benchmarkRequestsFromMaps(Object? decoded) {
   if (decoded is! List) return const [];
   return decoded.whereType<Map<String, dynamic>>().map((m) {
     return BenchmarkRequest(

@@ -10,6 +10,7 @@ import '../../perf/presentation/perf_report_detail.dart';
 import '../application/saved_benchmarks_providers.dart';
 import '../domain/saved_entry.dart';
 import 'compare_view.dart';
+import 'export_runs_button.dart';
 import 'saved_benchmark_detail.dart';
 import 'saved_table.dart';
 
@@ -58,11 +59,25 @@ class SavedBenchmarksScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const ScreenHeader(
+          ScreenHeader(
             title: 'Saved benchmarks',
             subtitle:
                 'Named snapshots of past runs — chat benchmarks and perf reports.',
-            trailing: kIsWeb ? null : _ImportButton(),
+            trailing: kIsWeb
+                ? null
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // What's shown: every run, or those the filters let
+                      // through.
+                      ExportRunsButton(
+                        entries: shown,
+                        label: browse.filtered ? 'Export shown' : 'Export all',
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      const _ImportButton(),
+                    ],
+                  ),
           ),
           const SizedBox(height: AppSpacing.lg),
           _FilterBar(all: all, shown: shown.length),
@@ -118,8 +133,9 @@ class SavedBenchmarksScreen extends ConsumerWidget {
   }
 }
 
-/// Imports perf run files (`.jsonl.gz`, from ZML-Lab's Export run,
-/// the website or another benchmarker) as saved runs, then says how it went.
+/// Imports saved runs, then says how it went: perf run files (`.jsonl.gz`,
+/// from ZML-Lab's Export, the website or another benchmarker), chat
+/// benchmarks exported as `.json`, and zips of those from Export.
 class _ImportButton extends ConsumerStatefulWidget {
   const _ImportButton();
 
@@ -133,7 +149,7 @@ class _ImportButtonState extends ConsumerState<_ImportButton> {
   Future<void> _import() async {
     final files = await openFiles(
       acceptedTypeGroups: const [
-        XTypeGroup(label: 'Perf runs', extensions: ['gz']),
+        XTypeGroup(label: 'Saved runs', extensions: ['gz', 'json', 'zip']),
       ],
       confirmButtonText: 'Import',
     );
@@ -519,6 +535,10 @@ class _SelectionBar extends ConsumerWidget {
             onPressed: why == null ? () => showCompare(context, picked) : null,
           ),
           const SizedBox(width: AppSpacing.sm),
+          if (!kIsWeb) ...[
+            ExportRunsButton(entries: picked, dense: true),
+            const SizedBox(width: AppSpacing.sm),
+          ],
           AppButton(
             label: 'Delete',
             icon: AppIcons.delete,
@@ -844,7 +864,7 @@ class _EmptyState extends StatelessWidget {
             filtered
                 ? 'Try a different search or filter.'
                 : 'Run a benchmark, then Save it to keep it here — or '
-                      'Import a perf run file.',
+                      'Import runs exported from ZML-Lab or a perf run file.',
             style: context.text.smallMuted,
           ),
         ],

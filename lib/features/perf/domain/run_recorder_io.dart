@@ -266,6 +266,32 @@ Future<void> exportRun({
   _writeLines(out, lines);
 });
 
+/// [runFile] with [meta] as its `meta.json`, gzipped: a run as the Saved
+/// benchmarks tab exports it (a zip holds these bytes).
+Future<List<int>> runFileWithMeta(String runFile, Map<String, Object?> meta) =>
+    Isolate.run(() {
+      final lines = _readLines(runFile);
+      final t0 = (_metaOf(lines.first)['t0_unix_us']! as num).toInt();
+      lines[0] = jsonEncode(_metaLine(meta, t0));
+      return gzip.encode(utf8.encode('${lines.join('\n')}\n'));
+    });
+
+/// Runs [use] on [bytes] written to a run file of their own, which goes
+/// once [use] is done: a run file read out of a zip, imported.
+Future<T> withStagedRunFile<T>(
+  List<int> bytes,
+  Future<T> Function(String file) use,
+) async {
+  final dir = await Directory.systemTemp.createTemp('zml-lab-import');
+  try {
+    final file = File('${dir.path}/run$runFileExtension');
+    await file.writeAsBytes(bytes);
+    return await use(file.path);
+  } finally {
+    await dir.delete(recursive: true);
+  }
+}
+
 /// Puts [meta] in [runFile] as its `meta.json` — the details edited on a
 /// saved run. The lines are written again to a new file moved over it.
 Future<void> rewriteRunMeta(String runFile, Map<String, Object?> meta) =>

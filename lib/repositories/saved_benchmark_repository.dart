@@ -13,6 +13,9 @@ part 'saved_benchmark_repository.g.dart';
 /// Stores and observes named benchmark snapshots.
 abstract interface class SavedBenchmarkRepository {
   Stream<List<SavedBenchmark>> watchBenchmarks();
+
+  /// Whether a benchmark with [id] is saved.
+  Future<bool> exists(String id);
   Future<void> save(SavedBenchmark benchmark);
   Future<void> delete(String id);
 }
@@ -30,6 +33,15 @@ class DriftSavedBenchmarkRepository implements SavedBenchmarkRepository {
           ]))
           .watch()
           .map((rows) => rows.map((r) => r.toModel()).toList());
+
+  @override
+  Future<bool> exists(String id) async {
+    final count = _db.savedBenchmarks.id.count();
+    final query = _db.selectOnly(_db.savedBenchmarks)
+      ..addColumns([count])
+      ..where(_db.savedBenchmarks.id.equals(id));
+    return (await query.getSingle()).read(count)! > 0;
+  }
 
   @override
   Future<void> save(SavedBenchmark b) => _db

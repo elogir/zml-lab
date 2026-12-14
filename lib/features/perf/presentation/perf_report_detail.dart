@@ -7,6 +7,7 @@ import '../../../core/widgets/widgets.dart';
 import '../../../models/perf_report.dart';
 import '../../../models/run_meta.dart';
 import '../../../repositories/perf_report_repository.dart';
+import '../../saved_benchmarks/domain/saved_files.dart' show perfShownMeta;
 import '../../saved_benchmarks/presentation/edit_run_dialog.dart';
 import '../../saved_benchmarks/presentation/run_details_summary.dart';
 import '../domain/bench_runner.dart';
@@ -55,10 +56,7 @@ class _DetailViewState extends ConsumerState<_DetailView> {
 
   /// The name and model as ZML-Lab shows them, which go over the run file's
   /// (a fresh file still has its automatic label).
-  Map<String, String> get _shown => {
-    'label': _report.name,
-    'model.name': _report.displayModel,
-  };
+  Map<String, String> get _shown => perfShownMeta(_report);
 
   /// Edits the details in the run file's meta.json (the report's own, for
   /// runs without a file), then keeps both in step.
