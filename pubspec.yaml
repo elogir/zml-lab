@@ -4,7 +4,7 @@ publish_to: 'none'
 version: 0.1.15+16
 
 environment:
-  sdk: ^3.12.2
+  sdk: ^3.14.0
 
 # Caret ranges from the versions in use: `pub upgrade` stays within a major
 # version (within a minor below 1.0), so a breaking release is a deliberate
@@ -19,44 +19,47 @@ dependencies:
   flutter_pty: ^0.4.2
 
   # State management — riverpod, generator-based (no manual providers)
-  flutter_riverpod: ^3.4.3
-  riverpod_annotation: ^4.0.7
+  flutter_riverpod: ^3.5.0
+  riverpod_annotation: ^4.0.8
 
   # Routing — typed routes via go_router_builder
-  go_router: ^18.1.1
+  go_router: ^18.2.0
 
   # Models
   freezed_annotation: ^3.1.0
   json_annotation: ^4.12.0
 
   # Persistence
-  drift: ^2.35.3
+  drift: ^2.36.0
   drift_flutter: ^0.3.1
 
   # Desktop window chrome
-  window_manager: ^0.5.2
+  window_manager: ^0.7.2
 
   # Icons + type
-  lucide_icons_flutter: ^4.0.1
+  lucide_icons_flutter: ^4.0.5
   google_fonts: ^9.0.0
 
   # Utilities
   collection: ^1.19.1
   flutter_inappwebview: ^6.1.5
-  gpt_markdown: ^1.4.0
+  gpt_markdown: ^1.4.2
   # The Material library gpt_markdown is built on. Its Theme is a different
   # class from package:flutter/material.dart's, so AppMarkdown themes with it.
-  material_ui: ^1.8.0
+  material_ui: ^1.13.0
+  # The Cupertino library material_ui's text fields take their macOS
+  # selection-menu labels from (DefaultCupertinoLocalizations in app.dart).
+  cupertino_ui: ^1.1.8
 
   # Charts (benchmark throughput over time, per-request breakdown)
-  syncfusion_flutter_charts: ^35.1.41
+  syncfusion_flutter_charts: ^35.2.17
   hooks: ^2.2.0
-  code_assets: ^2.1.0
+  code_assets: ^2.2.0
   ffi: ^2.2.0
-  crypto: ^3.0.7
+  crypto: ^3.0.8
   file_selector: ^1.1.0
   # Saved benchmarks exported together, as one zip.
-  archive: ^4.0.0
+  archive: ^4.7.1
   cryptography: ^2.9.0
   pasteboard: ^0.6.2
 dev_dependencies:
@@ -64,20 +67,20 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
 
-  build_runner: ^2.16.2
+  build_runner: ^2.17.1
 
   # riverpod codegen
-  riverpod_generator: ^4.0.9
+  riverpod_generator: ^4.0.10
 
   # freezed / json codegen
   freezed: ^4.0.3
   json_serializable: ^6.15.2
 
   # routing codegen
-  go_router_builder: ^4.5.2
+  go_router_builder: ^4.5.4
 
   # drift codegen
-  drift_dev: ^2.35.2
+  drift_dev: ^2.36.0
 
 flutter:
   uses-material-design: true

@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
-import 'package:flutter/material.dart' show DefaultMaterialLocalizations;
+import 'package:material_ui/material_ui.dart' show DefaultMaterialLocalizations;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

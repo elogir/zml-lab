@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart' show SelectionArea;
+import 'package:material_ui/material_ui.dart' show SelectionArea;
 import 'package:flutter/widgets.dart';
 
 /// Makes a read-only subtree mouse-selectable: drag to select, right-click

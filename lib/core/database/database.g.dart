@@ -3196,28 +3196,26 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   ];
 }
 
-typedef $$MachinesTableCreateCompanionBuilder =
-    MachinesCompanion Function({
-      required String id,
-      required String name,
-      required String address,
-      Value<String?> vendor,
-      Value<String?> gpus,
-      Value<String?> memory,
-      Value<bool> online,
-      Value<int> rowid,
-    });
-typedef $$MachinesTableUpdateCompanionBuilder =
-    MachinesCompanion Function({
-      Value<String> id,
-      Value<String> name,
-      Value<String> address,
-      Value<String?> vendor,
-      Value<String?> gpus,
-      Value<String?> memory,
-      Value<bool> online,
-      Value<int> rowid,
-    });
+typedef $$MachinesTableCreateCompanionBuilder = MachinesCompanion Function({
+  required String id,
+  required String name,
+  required String address,
+  Value<String?> vendor,
+  Value<String?> gpus,
+  Value<String?> memory,
+  Value<bool> online,
+  Value<int> rowid,
+});
+typedef $$MachinesTableUpdateCompanionBuilder = MachinesCompanion Function({
+  Value<String> id,
+  Value<String> name,
+  Value<String> address,
+  Value<String?> vendor,
+  Value<String?> gpus,
+  Value<String?> memory,
+  Value<bool> online,
+  Value<int> rowid,
+});
 
 class $$MachinesTableFilterComposer
     extends Composer<_$AppDatabase, $MachinesTable> {
@@ -4504,18 +4502,16 @@ typedef $$PerfReportsTableProcessedTableManager =
       PerfReportRow,
       PrefetchHooks Function()
     >;
-typedef $$SettingsTableCreateCompanionBuilder =
-    SettingsCompanion Function({
-      required String key,
-      required String value,
-      Value<int> rowid,
-    });
-typedef $$SettingsTableUpdateCompanionBuilder =
-    SettingsCompanion Function({
-      Value<String> key,
-      Value<String> value,
-      Value<int> rowid,
-    });
+typedef $$SettingsTableCreateCompanionBuilder = SettingsCompanion Function({
+  required String key,
+  required String value,
+  Value<int> rowid,
+});
+typedef $$SettingsTableUpdateCompanionBuilder = SettingsCompanion Function({
+  Value<String> key,
+  Value<String> value,
+  Value<int> rowid,
+});
 
 class $$SettingsTableFilterComposer
     extends Composer<_$AppDatabase, $SettingsTable> {
@@ -4602,22 +4598,16 @@ class $$SettingsTableTableManager
               $$SettingsTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
               $$SettingsTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback:
-              ({
-                Value<String> key = const Value.absent(),
-                Value<String> value = const Value.absent(),
-                Value<int> rowid = const Value.absent(),
-              }) => SettingsCompanion(key: key, value: value, rowid: rowid),
-          createCompanionCallback:
-              ({
-                required String key,
-                required String value,
-                Value<int> rowid = const Value.absent(),
-              }) => SettingsCompanion.insert(
-                key: key,
-                value: value,
-                rowid: rowid,
-              ),
+          updateCompanionCallback: ({
+            Value<String> key = const Value.absent(),
+            Value<String> value = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => SettingsCompanion(key: key, value: value, rowid: rowid),
+          createCompanionCallback: ({
+            required String key,
+            required String value,
+            Value<int> rowid = const Value.absent(),
+          }) => SettingsCompanion.insert(key: key, value: value, rowid: rowid),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (

@@ -4,7 +4,7 @@ import 'dart:collection';
 import 'package:flterm/flterm.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show DragStartBehavior;
-import 'package:flutter/material.dart'
+import 'package:material_ui/material_ui.dart'
     show InputDecoration, Material, MaterialType, TextField;
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/services.dart'

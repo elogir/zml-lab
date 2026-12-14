@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/elogir/zml-lab/releases/latest"><img src="https://img.shields.io/github/v/release/elogir/zml-lab?label=release&color=blue" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/platform-macOS-lightgrey?logo=apple" alt="macOS">
-  <a href="https://flutter.dev"><img src="https://img.shields.io/badge/made%20with-Flutter%203.47-02569B?logo=flutter" alt="Made with Flutter"></a>
+  <a href="https://flutter.dev"><img src="https://img.shields.io/badge/made%20with-Flutter%203.50-02569B?logo=flutter" alt="Made with Flutter"></a>
   <a href="https://dart.dev"><img src="https://img.shields.io/badge/Dart-3.13-0175C2?logo=dart&logoColor=white" alt="Dart 3.13"></a>
 </p>
 
