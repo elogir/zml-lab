@@ -1,5 +1,6 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show HardwareKeyboard;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,14 +21,29 @@ void openSavedEntry(BuildContext context, SavedEntry entry) => switch (entry) {
   ChatEntry(:final benchmark) => showSavedBenchmarkDetail(context, benchmark),
 };
 
-/// A run's tap: while runs are being picked it toggles this one too,
-/// otherwise it opens the run.
+/// A run's tap: while runs are being picked it picks this one too (see
+/// [pickSavedEntry]), otherwise it opens the run.
 void tapSavedEntry(BuildContext context, WidgetRef ref, SavedEntry entry) {
   if (ref.read(savedBrowserProvider).selected.isEmpty) {
     openSavedEntry(context, entry);
   } else {
-    ref.read(savedBrowserProvider.notifier).toggle(entry.id);
+    pickSavedEntry(ref, entry);
   }
+}
+
+/// A run's checkbox: flips it, or with Shift held picks (or unpicks) every
+/// run shown from the last one clicked to it ([SavedBrowser.pick]).
+void pickSavedEntry(WidgetRef ref, SavedEntry entry) {
+  final browse = ref.read(savedBrowserProvider);
+  ref
+      .read(savedBrowserProvider.notifier)
+      .pick(
+        entry.id,
+        order: [
+          for (final e in browse.layout(ref.read(savedEntriesProvider))) e.id,
+        ],
+        extend: HardwareKeyboard.instance.isShiftPressed,
+      );
 }
 
 class SavedBenchmarksScreen extends ConsumerWidget {
@@ -37,7 +53,7 @@ class SavedBenchmarksScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final all = ref.watch(savedEntriesProvider);
     final browse = ref.watch(savedBrowserProvider);
-    final shown = browse.apply(all);
+    final shown = browse.layout(all);
     final reports = [
       for (final e in shown)
         if (e is PerfEntry) e,
@@ -613,7 +629,7 @@ class _PerfReportCard extends ConsumerWidget {
     return AppCard(
       selected: selected,
       onTap: () => tapSavedEntry(context, ref, entry),
-      onSelect: () => browser.toggle(r.id),
+      onSelect: () => pickSavedEntry(ref, entry),
       onDelete: () => browser.delete([entry]),
       topRight: Text(formatWhen(r.createdAt), style: context.text.smallMuted),
       child: Column(
@@ -695,7 +711,7 @@ class _BenchmarkCard extends ConsumerWidget {
     return AppCard(
       selected: selected,
       onTap: () => tapSavedEntry(context, ref, entry),
-      onSelect: () => browser.toggle(b.id),
+      onSelect: () => pickSavedEntry(ref, entry),
       onDelete: () => browser.delete([entry]),
       topRight: Text(formatWhen(b.createdAt), style: context.text.smallMuted),
       child: Column(

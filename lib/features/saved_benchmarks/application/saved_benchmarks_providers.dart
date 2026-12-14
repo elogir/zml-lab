@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:file_selector/file_selector.dart' show XFile;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -104,6 +105,30 @@ class SavedBrowser extends _$SavedBrowser {
 
   void setView(SavedView view) => state = state.copyWith(view: view);
 
+  /// Where a Shift-click's range starts: the run last picked or unpicked
+  /// without Shift.
+  String? _anchor;
+
+  /// A run's checkbox. Without [extend] it flips that run. With it (Shift
+  /// held) every run of [order] from the last one clicked without Shift to
+  /// [id] takes the state [id] is flipped to: all picked, or all unpicked.
+  /// [order] is the runs as the tab shows them.
+  void pick(String id, {required List<String> order, bool extend = false}) {
+    final from = _anchor == null ? -1 : order.indexOf(_anchor!);
+    final to = order.indexOf(id);
+    if (!extend || from < 0 || to < 0 || from == to) {
+      _anchor = id;
+      toggle(id);
+      return;
+    }
+    final range = order.sublist(math.min(from, to), math.max(from, to) + 1);
+    state = state.copyWith(
+      selected: state.selected.contains(id)
+          ? state.selected.difference(range.toSet())
+          : {...state.selected, ...range},
+    );
+  }
+
   void toggle(String id) => state = state.copyWith(
     selected: state.selected.contains(id)
         ? ({...state.selected}..remove(id))
@@ -121,7 +146,10 @@ class SavedBrowser extends _$SavedBrowser {
     );
   }
 
-  void clearSelection() => state = state.copyWith(selected: const {});
+  void clearSelection() {
+    _anchor = null;
+    state = state.copyWith(selected: const {});
+  }
 
   /// Saves the runs in [files]: perf run files (`.jsonl.gz`, each kept as
   /// its report's recording), saved runs exported as JSON (`.json`, see

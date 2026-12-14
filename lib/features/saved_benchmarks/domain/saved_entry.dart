@@ -228,6 +228,17 @@ class SavedBrowse {
   List<SavedEntry> apply(Iterable<SavedEntry> entries) =>
       entries.where(accepts).sorted(compare);
 
+  /// The runs these filters let through as the tab lays them out: perf
+  /// reports above chat benchmarks, each in this sort's order.
+  List<SavedEntry> layout(Iterable<SavedEntry> entries) {
+    final shown = apply(entries);
+    return [
+      for (final kind in SavedKind.values)
+        for (final e in shown)
+          if (e.kind == kind) e,
+    ];
+  }
+
   /// Orders two runs by [sortKey] (newest first breaks ties).
   int compare(SavedEntry a, SavedEntry b) {
     // Runs without the value go last, whichever the direction.

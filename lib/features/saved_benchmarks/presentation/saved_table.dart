@@ -310,7 +310,10 @@ class _Row extends ConsumerWidget {
         ),
         child: Row(
           children: [
-            _CheckCell(value: selected, onTap: () => browser.toggle(entry.id)),
+            _CheckCell(
+              value: selected,
+              onTap: () => pickSavedEntry(ref, entry),
+            ),
             for (final col in columns) _sized(col, _cell(context, col)),
             SizedBox(
               width: _actionWidth,

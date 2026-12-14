@@ -189,6 +189,37 @@ void main() {
     expect(RegExp(r'(?<!\\)\|').allMatches(prompt), hasLength(4));
   });
 
+  test('shift-click picks the runs between, in the order shown', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final browser = container.read(savedBrowserProvider.notifier);
+    Set<String> picked() => container.read(savedBrowserProvider).selected;
+    // As the tab lays them out: perf reports above the chat benchmark.
+    final order = [
+      for (final e in const SavedBrowse().layout(entries)) e.id,
+    ];
+    expect(order, ['qwen-c64', 'llama-local', 'bare', 'chat']);
+
+    // Without an anchor yet, Shift just flips the run.
+    browser.pick('llama-local', order: order, extend: true);
+    expect(picked(), {'llama-local'});
+    browser.pick('chat', order: order, extend: true);
+    expect(picked(), {'llama-local', 'bare', 'chat'});
+    // The range starts from the run last clicked without Shift, either way.
+    browser.pick('qwen-c64', order: order, extend: true);
+    expect(picked(), {'qwen-c64', 'llama-local', 'bare', 'chat'});
+    // Shift on a picked run unpicks the range.
+    browser.pick('bare', order: order, extend: true);
+    expect(picked(), {'qwen-c64', 'chat'});
+    // A plain click moves the anchor.
+    browser.pick('chat', order: order);
+    browser.pick('llama-local', order: order, extend: true);
+    expect(picked(), {'qwen-c64', 'llama-local', 'bare', 'chat'});
+    browser.clearSelection();
+    browser.pick('bare', order: order, extend: true);
+    expect(picked(), {'bare'});
+  });
+
   test('selection: toggle, all of a group, and delete', () async {
     final runs = await Directory.systemTemp.createTemp('saved_browse_test');
     debugRunsDir = runs.path;
