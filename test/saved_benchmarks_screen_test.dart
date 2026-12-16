@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart' show DefaultMaterialLocalizations;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +14,17 @@ import 'package:zml_lab/features/saved_benchmarks/presentation/saved_benchmarks_
 import 'package:zml_lab/features/saved_benchmarks/presentation/saved_table.dart';
 
 import 'fixtures/saved_runs.dart';
+
+/// Notes the files it's given to import, and says they all went in.
+class _Importer extends SavedBrowser {
+  final files = <String>[];
+
+  @override
+  Future<RunImport> importRuns(Iterable<String> files) async {
+    this.files.addAll(files);
+    return RunImport()..imported.addAll(files);
+  }
+}
 
 void main() {
   final reports = [
@@ -35,7 +47,11 @@ void main() {
   ];
   final chats = [chatBenchmark('chat run', model: 'Qwen/Qwen3-8B')];
 
-  Future<void> pump(WidgetTester tester, {double width = 1400}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    double width = 1400,
+    SavedBrowser Function() browser = SavedBrowser.new,
+  }) async {
     tester.view.physicalSize = Size(width, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -48,6 +64,7 @@ void main() {
           savedBenchmarksStreamProvider.overrideWith(
             (ref) => Stream.value(chats),
           ),
+          savedBrowserProvider.overrideWith(browser),
         ],
         child: WidgetsApp(
           color: const Color(0xFF000000),
@@ -180,6 +197,58 @@ void main() {
     await tester.tap(find.text('gb300 qwen c64').last);
     await tester.pumpAndSettle();
     expect(find.text('−83.3%'), findsOneWidget);
+  });
+
+  testWidgets('files dropped on the window are imported', (tester) async {
+    const channel = MethodChannel('zml_lab/file_drop');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    // What the window is told, then what it says as files are dragged.
+    final told = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      told.add(call.method);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    Future<Object?> window(String method, [Object? arguments]) async {
+      Object? answer;
+      await messenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(MethodCall(method, arguments)),
+        (data) => answer = channel.codec.decodeEnvelope(data!),
+      );
+      await tester.pumpAndSettle();
+      return answer;
+    }
+
+    final importer = _Importer();
+    await pump(tester, browser: () => importer);
+    expect(told, ['start']);
+    expect(find.text('Drop to import'), findsNothing);
+
+    // Over the window and away again: nothing happens.
+    expect(await window('enter'), isTrue);
+    expect(find.text('Drop to import'), findsOneWidget);
+    await window('exit');
+    expect(find.text('Drop to import'), findsNothing);
+    expect(importer.files, isEmpty);
+
+    await window('enter');
+    await window('drop', ['/runs/a.jsonl.gz', '/runs/b.zip']);
+    expect(importer.files, ['/runs/a.jsonl.gz', '/runs/b.zip']);
+    expect(find.text('Drop to import'), findsNothing);
+    expect(find.text('Imported 2 runs'), findsOneWidget);
+
+    // With a dialog open (here the import's) files are refused.
+    expect(await window('enter'), isFalse);
+    expect(find.text('Drop to import'), findsNothing);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(await window('enter'), isTrue);
+
+    // Another tab takes no files.
+    await tester.pumpWidget(const SizedBox());
+    expect(told, ['start', 'stop']);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a mixed pick can\'t be compared', (tester) async {

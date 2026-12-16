@@ -307,6 +307,7 @@ void main() {
     final csv = File('test/fixtures/perf_events.csv').readAsStringSync();
     final noRunId = '${tmp.path}/no-id.jsonl.gz';
     File(await record(csv, const [], const {})).renameSync(noRunId);
+    final folder = Directory('${tmp.path}/runs')..createSync();
     final good = await record(csv, const [], _autoMeta);
 
     final result = await browser().importRuns([
@@ -314,17 +315,25 @@ void main() {
       noMeta.path,
       v2.path,
       noRunId,
+      folder.path,
       good,
     ]);
     expect(result.imported, ['Qwen3-8B · c=4']);
     expect(
       [for (final (file, _) in result.failed) file],
-      ['notes.jsonl.gz', 'plain.jsonl.gz', 'v2.jsonl.gz', 'no-id.jsonl.gz'],
+      [
+        'notes.jsonl.gz',
+        'plain.jsonl.gz',
+        'v2.jsonl.gz',
+        'no-id.jsonl.gz',
+        'runs',
+      ],
     );
     expect(result.failed[0].$2, contains('not a run file'));
     expect(result.failed[1].$2, contains('not a run file'));
     expect(result.failed[2].$2, contains('not a run file'));
     expect(result.failed[3].$2, contains('run_id'));
+    expect(result.failed[4].$2, contains('a folder'));
     expect([for (final r in await saved()) r.id], [_runId]);
   });
 

@@ -24,6 +24,18 @@ class MainFlutterWindow: NSWindow {
   /// event's address can't be recycled into a false match.
   private var seenKeyEvents: [NSEvent] = []
 
+  /// Files dragged onto the window, to and from Flutter's FileDropTarget
+  /// (lib/core/widgets/file_drop_target.dart).
+  ///
+  /// The window itself takes them rather than a view laid over Flutter's:
+  /// that view would also take the clicks meant for the web tabs, whose
+  /// WKWebViews are inside the Flutter view.
+  private var fileDrop: FlutterMethodChannel?
+
+  /// Whether Flutter takes the files now over the window (its answer to
+  /// `enter`).
+  private var takesFiles = false
+
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
     let windowFrame = self.frame
@@ -31,6 +43,25 @@ class MainFlutterWindow: NSWindow {
     self.setFrame(windowFrame, display: true)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+
+    let fileDrop = FlutterMethodChannel(
+      name: "zml_lab/file_drop",
+      binaryMessenger: flutterViewController.engine.binaryMessenger)
+    // Registered only while a screen takes files: everywhere else the window
+    // ignores them, as it would without any of this.
+    fileDrop.setMethodCallHandler { [weak self] call, result in
+      switch call.method {
+      case "start":
+        self?.registerForDraggedTypes([.fileURL])
+        result(nil)
+      case "stop":
+        self?.unregisterDraggedTypes()
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+    self.fileDrop = fileDrop
 
     super.awakeFromNib()
   }
@@ -46,5 +77,40 @@ class MainFlutterWindow: NSWindow {
       }
     }
     super.sendEvent(event)
+  }
+}
+
+extension MainFlutterWindow: NSDraggingDestination {
+  func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+    // Refused until Flutter answers, a few milliseconds later: the next
+    // draggingUpdated (they keep coming while the pointer rests) says so.
+    takesFiles = false
+    fileDrop?.invokeMethod("enter", arguments: nil) { [weak self] answer in
+      self?.takesFiles = answer as? Bool ?? false
+    }
+    return []
+  }
+
+  func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+    takesFiles ? .copy : []
+  }
+
+  func draggingExited(_ sender: NSDraggingInfo?) {
+    takesFiles = false
+    fileDrop?.invokeMethod("exit", arguments: nil)
+  }
+
+  /// However the drag ended: files let go before Flutter's answer was passed
+  /// on are refused, and what it showed for them has to go.
+  func draggingEnded(_ sender: NSDraggingInfo) {
+    draggingExited(sender)
+  }
+
+  func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+    takesFiles = false
+    let urls = sender.draggingPasteboard.readObjects(
+      forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+    fileDrop?.invokeMethod("drop", arguments: urls.map(\.path))
+    return !urls.isEmpty
   }
 }

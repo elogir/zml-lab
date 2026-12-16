@@ -46,11 +46,45 @@ void pickSavedEntry(WidgetRef ref, SavedEntry entry) {
       );
 }
 
-class SavedBenchmarksScreen extends ConsumerWidget {
+class SavedBenchmarksScreen extends ConsumerStatefulWidget {
   const SavedBenchmarksScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SavedBenchmarksScreen> createState() =>
+      _SavedBenchmarksScreenState();
+}
+
+class _SavedBenchmarksScreenState extends ConsumerState<SavedBenchmarksScreen> {
+  bool _importing = false;
+
+  /// Import's click: picks the files to import.
+  Future<void> _pickFiles() async {
+    final files = await openFiles(
+      acceptedTypeGroups: const [
+        XTypeGroup(label: 'Saved runs', extensions: ['gz', 'json', 'zip']),
+      ],
+      confirmButtonText: 'Import',
+    );
+    if (files.isEmpty || !mounted) return;
+    await _import([for (final f in files) f.path]);
+  }
+
+  /// Imports the saved runs in [files], then says how it went: perf run
+  /// files (`.jsonl.gz`, from ZML-Lab's Export, the website or another
+  /// benchmarker), chat benchmarks exported as `.json`, and zips of those
+  /// from Export.
+  Future<void> _import(List<String> files) async {
+    setState(() => _importing = true);
+    final result = await ref
+        .read(savedBrowserProvider.notifier)
+        .importRuns(files);
+    if (!mounted) return;
+    setState(() => _importing = false);
+    await showAppDialog<void>(context, (context) => _ImportSummary(result));
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final all = ref.watch(savedEntriesProvider);
     final browse = ref.watch(savedBrowserProvider);
     final shown = browse.layout(all);
@@ -70,7 +104,7 @@ class SavedBenchmarksScreen extends ConsumerWidget {
         ? SavedTable(kind: kind, entries: entries)
         : _CardGrid(entries: entries);
 
-    return Padding(
+    final screen = Padding(
       padding: AppSpacing.screen,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -91,7 +125,11 @@ class SavedBenchmarksScreen extends ConsumerWidget {
                         label: browse.filtered ? 'Export shown' : 'Export all',
                       ),
                       const SizedBox(width: AppSpacing.sm),
-                      const _ImportButton(),
+                      AppButton(
+                        label: _importing ? 'Importing' : 'Import',
+                        icon: AppIcons.upload,
+                        onPressed: _importing ? null : _pickFiles,
+                      ),
                     ],
                   ),
           ),
@@ -146,45 +184,15 @@ class SavedBenchmarksScreen extends ConsumerWidget {
         ],
       ),
     );
-  }
-}
-
-/// Imports saved runs, then says how it went: perf run files (`.jsonl.gz`,
-/// from ZML-Lab's Export, the website or another benchmarker), chat
-/// benchmarks exported as `.json`, and zips of those from Export.
-class _ImportButton extends ConsumerStatefulWidget {
-  const _ImportButton();
-
-  @override
-  ConsumerState<_ImportButton> createState() => _ImportButtonState();
-}
-
-class _ImportButtonState extends ConsumerState<_ImportButton> {
-  bool _busy = false;
-
-  Future<void> _import() async {
-    final files = await openFiles(
-      acceptedTypeGroups: const [
-        XTypeGroup(label: 'Saved runs', extensions: ['gz', 'json', 'zip']),
-      ],
-      confirmButtonText: 'Import',
+    return FileDropTarget(
+      label: 'Drop to import',
+      detail:
+          'Perf runs (.jsonl.gz), chat benchmarks (.json) or a .zip of them',
+      enabled: !_importing,
+      onDrop: _import,
+      child: screen,
     );
-    if (files.isEmpty || !mounted) return;
-    setState(() => _busy = true);
-    final result = await ref.read(savedBrowserProvider.notifier).importRuns([
-      for (final f in files) f.path,
-    ]);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    await showAppDialog<void>(context, (context) => _ImportSummary(result));
   }
-
-  @override
-  Widget build(BuildContext context) => AppButton(
-    label: _busy ? 'Importing' : 'Import',
-    icon: AppIcons.upload,
-    onPressed: _busy ? null : _import,
-  );
 }
 
 /// What an import did: the runs saved, those already saved, the files that
@@ -879,8 +887,9 @@ class _EmptyState extends StatelessWidget {
           Text(
             filtered
                 ? 'Try a different search or filter.'
-                : 'Run a benchmark, then Save it to keep it here — or '
-                      'Import runs exported from ZML-Lab or a perf run file.',
+                : 'Run a benchmark, then Save it to keep it here — or Import '
+                      '(or drop here) runs exported from ZML-Lab or a perf run '
+                      'file.',
             style: context.text.smallMuted,
           ),
         ],

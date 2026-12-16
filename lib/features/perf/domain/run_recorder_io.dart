@@ -300,6 +300,10 @@ Future<void> rewriteRunMeta(String runFile, Map<String, Object?> meta) =>
 /// The run's `meta.json`, its first line (`type` left out). Throws a
 /// [FormatException] saying why if [runFile] isn't a run this app reads.
 Future<Map<String, Object?>?> readRunMeta(String runFile) async {
+  // The open dialog doesn't offer folders, but one can be dropped.
+  if (await FileSystemEntity.isDirectory(runFile)) {
+    throw const FormatException('a folder: import the files in it instead');
+  }
   final String first;
   try {
     first = await File(runFile)

@@ -42,7 +42,7 @@ OpenAI-compatible endpoint. Get it from the
   and web tabs. Each pane is a real PTY running your login shell.
 - **Saved benchmarks**: chat benchmarks and perf reports with search,
   filters, sorting, a card or table view and compare. You can also import
-  `.jsonl.gz` files.
+  `.jsonl.gz` files, with the Import button or by dropping them on the tab.
 - **Machines & Endpoints**: the local box and remote hosts, each with a live
   reachability dot, plus saved endpoints (URL and API key) to aim the tools
   at.

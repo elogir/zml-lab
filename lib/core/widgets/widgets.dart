@@ -13,6 +13,7 @@ export 'app_search_field.dart';
 export 'app_text_field.dart';
 export 'app_tooltip.dart';
 export 'copy_button.dart';
+export 'file_drop_target.dart';
 export 'form_field_group.dart';
 export 'hover_region.dart';
 export 'progress_ring.dart';

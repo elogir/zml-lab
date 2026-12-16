@@ -403,6 +403,6 @@ GROUP BY p.i ORDER BY p.i;
   - The fields are the same: hardware comes from the target machine or
     zml-smi, and name and model are as ZML-Lab shows them. All are editable.
   - Uploading to the website comes later.
-- **Import** (Saved) takes `.jsonl.gz` files, ZML-Lab's own or any
-  benchmarker's, and rebuilds each run's report from its lines. A file it
-  doesn't recognize is reported and skipped.
+- **Import** (Saved) takes `.jsonl.gz` files, picked or dropped on the tab,
+  ZML-Lab's own or any benchmarker's, and rebuilds each run's report from its
+  lines. A file it doesn't recognize is reported and skipped.
