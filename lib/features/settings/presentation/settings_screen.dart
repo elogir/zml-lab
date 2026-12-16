@@ -14,6 +14,7 @@ import '../../perf/domain/bench_runner.dart';
 import '../../updates/application/updater.dart';
 import '../../updates/domain/update_release.dart';
 import '../application/settings_controller.dart';
+import '../domain/command_link.dart';
 import 'copy_template_editor.dart';
 
 /// App-wide preferences, grouped into panels. Every control writes through to
@@ -651,6 +652,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const SizedBox(height: AppSpacing.xl),
 
+              if (CommandLink.forThisApp() case final link?) ...[
+                _Group(
+                  label: 'Command line',
+                  children: [_CommandLinkRow(link)],
+                ),
+                const SizedBox(height: AppSpacing.xl),
+              ],
+
               _Group(
                 label: 'Updates',
                 children: [
@@ -716,6 +725,69 @@ String _describeImport(Map<String, int> gained) {
       ? parts.single
       : '${parts.take(parts.length - 1).join(', ')} and ${parts.last}';
   return 'Imported $list.';
+}
+
+/// Adds and removes the `zml-lab` command.
+class _CommandLinkRow extends StatefulWidget {
+  const _CommandLinkRow(this.link);
+
+  final CommandLink link;
+
+  @override
+  State<_CommandLinkRow> createState() => _CommandLinkRowState();
+}
+
+class _CommandLinkRowState extends State<_CommandLinkRow> {
+  late bool _installed = widget.link.installed;
+  bool _busy = false;
+
+  /// How the last click went.
+  String? _said;
+
+  Future<void> _toggle() async {
+    final link = widget.link;
+    setState(() => _busy = true);
+    String said;
+    try {
+      if (_installed) {
+        await link.remove();
+        said = 'Removed.';
+      } else {
+        await link.install();
+        said = await link.onPath()
+            ? 'Added. Try zml-lab help in a new terminal.'
+            : 'Added, but your shell doesn\'t look in ~/.local/bin: put that '
+                  'folder on its PATH, then try zml-lab help in a new '
+                  'terminal.';
+      }
+    } catch (e) {
+      said = '$e';
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _installed = link.installed;
+      _said = said;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final said = _said;
+    return _SettingRow(
+      title: 'zml-lab',
+      description:
+          'Run benchmarks and look at saved runs from a terminal. Adds the '
+          'command as ~/.local/bin/zml-lab, a link to this app that follows '
+          'its updates, and Tab completion if you use fish (zsh and bash: '
+          'zml-lab help completions).${said == null ? '' : '\n\n$said'}',
+      control: AppButton(
+        label: _installed ? 'Remove' : 'Add command',
+        icon: _installed ? AppIcons.delete : AppIcons.terminal,
+        onPressed: _busy ? null : _toggle,
+      ),
+    );
+  }
 }
 
 /// This build's version and where updating stands, with "Check now".

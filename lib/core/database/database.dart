@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
@@ -26,7 +28,12 @@ class AppDatabase extends _$AppDatabase {
         executor ??
             driftDatabase(
               name: 'zml_lab',
-              native: const DriftNativeOptions(databasePath: appDatabasePath),
+              native: DriftNativeOptions(
+                databasePath: appDatabasePath,
+                // The app and the zml-lab command can be writing at once:
+                // one waits for the other rather than fail.
+                setup: (db) => db.execute('PRAGMA busy_timeout = 5000'),
+              ),
               web: DriftWebOptions(
                 sqlite3Wasm: Uri.parse('sqlite3.wasm'),
                 driftWorker: Uri.parse('drift_worker.js'),
@@ -206,6 +213,31 @@ class AppDatabase extends _$AppDatabase {
     } finally {
       await customStatement('DETACH DATABASE old');
     }
+  }
+
+  /// Looks every [every] for what another process wrote (the zml-lab command
+  /// saving a run while the app is open), so the saved runs' streams emit
+  /// it: drift only sees its own writes.
+  Timer watchOtherProcesses({Duration every = const Duration(seconds: 1)}) {
+    int? seen;
+    var busy = false;
+    return Timer.periodic(every, (_) async {
+      if (busy) return;
+      busy = true;
+      try {
+        // Changes when, and only when, another connection commits.
+        final row = await customSelect('PRAGMA data_version').getSingle();
+        final version = row.read<int>('data_version');
+        if (seen != null && version != seen) {
+          markTablesUpdated([savedBenchmarks, perfReports]);
+        }
+        seen = version;
+      } catch (_) {
+        // Closed, or busy for longer than the timeout: the next look tells.
+      } finally {
+        busy = false;
+      }
+    });
   }
 
   Future<int> _count(String table) async => (await customSelect(

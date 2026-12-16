@@ -49,6 +49,28 @@ OpenAI-compatible endpoint. Get it from the
 - **Updates**: checks GitHub releases and downloads only when you click
   *Update to …*.
 
+## From the terminal
+
+Settings → Command line adds `zml-lab`, which shares the app's saved runs,
+machines and benchmarker:
+
+```sh
+zml-lab perf gpu-box:8000 -c 64 -d 30 --save   # a Perf run, kept in the app
+zml-lab save                                   # the last one, --save forgotten
+zml-lab ls                                     # the saved runs, numbered
+zml-lab show 1                                 # the newest one's report
+zml-lab edit 1 --name "fp8" --tags tpu,fp8     # its name, tags, notes…
+zml-lab rm 3                                   # asks first
+zml-lab compare 2 1                            # side by side, against the first
+zml-lab compare a.jsonl.gz b.jsonl.gz --png compare.png   # run files too
+```
+
+Terminals with kitty graphics (Ghostty, kitty, WezTerm, ZML-Lab's own) show
+the report as the app draws it; others get text. For scripts there's `--json`
+and `--csv`. `zml-lab help <command>` lists the options, and Tab completes
+commands, options, runs and machines: in fish right away, in zsh and bash with
+the script `zml-lab completions` prints.
+
 ## Screenshots
 
 ![Perf report: throughput, request rate and latency percentiles after a 30 s run at concurrency 16](docs/images/perf-report.png)

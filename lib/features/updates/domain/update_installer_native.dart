@@ -264,6 +264,15 @@ shift 3
 case $new in */.zml-lab-update/app) ;; *) exit 1 ;; esac
 [ -n "$pid" ] && [ -d "$app" ] && [ -d "$new" ] || exit 1
 while kill -0 "$pid" 2>/dev/null; do sleep 1; done
+# The zml-lab command runs from the same bundle: a benchmark under way keeps
+# it until it's done.
+command_runs() {
+  for p in $(lsof -t -- "$app"/Contents/MacOS/* 2>/dev/null); do
+    case $(ps -o comm= -p "$p") in zml-lab | */zml-lab) return 0 ;; esac
+  done
+  return 1
+}
+while command_runs; do sleep 1; done
 rm -rf "$app.old"
 if mv "$app" "$app.old"; then
   if mv "$new" "$app"; then

@@ -62,6 +62,8 @@ dependencies:
   archive: ^4.7.1
   cryptography: ^2.9.0
   pasteboard: ^0.6.2
+  # The zml-lab command's options (lib/cli).
+  args: ^2.7.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

@@ -57,11 +57,19 @@ const _seriesDark = [
 /// How many runs Compare takes at once.
 const maxCompared = 6;
 
-enum _Better { higher, lower }
+/// A color for each of [runs] runs, for the theme.
+List<Color> _runColors(BuildContext context, int runs) {
+  final palette = context.colors.brightness == Brightness.dark
+      ? _seriesDark
+      : _seriesLight;
+  return [for (var i = 0; i < runs; i++) palette[i % palette.length]];
+}
+
+enum Better { higher, lower }
 
 /// A setup row: the same for every run, or not.
-class _Fact {
-  const _Fact(this.label, this.text);
+class CompareFact {
+  const CompareFact(this.label, this.text);
 
   final String label;
   final String Function(SavedEntry) text;
@@ -69,8 +77,8 @@ class _Fact {
 
 /// A result row: a number per run, and — when there's a [better] direction
 /// — each run's change against the baseline.
-class _Measure {
-  const _Measure(
+class CompareMeasure {
+  const CompareMeasure(
     this.label,
     this.value, {
     this.unit = '',
@@ -81,118 +89,131 @@ class _Measure {
   final String label;
   final double? Function(SavedEntry) value;
   final String unit;
-  final _Better? better;
+  final Better? better;
   final int digits;
 
   String format(double v) {
     final n = v.toStringAsFixed(digits);
     return unit.isEmpty ? n : '$n $unit';
   }
+
+  /// [e]'s change from [base] in percent; null where it isn't measured: the
+  /// baseline itself ([isBase]), no direction, or no number to go by.
+  double? change(SavedEntry e, SavedEntry base, {required bool isBase}) {
+    final v = value(e), from = value(base);
+    return isBase || better == null || v == null || from == null || from == 0
+        ? null
+        : (v - from) / from * 100;
+  }
+
+  /// Whether a [change] is for the better; null when it's none to speak of.
+  bool? improves(double change) =>
+      change.abs() < 0.05 ? null : (change > 0) == (better == Better.higher);
 }
 
 String _yesNo(bool b) => b ? 'yes' : 'no';
 
-List<_Fact> _facts(SavedKind kind) => switch (kind) {
+List<CompareFact> _facts(SavedKind kind) => switch (kind) {
   SavedKind.perf => [
-    _Fact('Machine', (e) => e.machine),
-    _Fact('Endpoint', (e) => (e as PerfEntry).report.endpoint),
-    _Fact('Model', (e) => e.model.isEmpty ? '—' : e.model),
-    _Fact('Hardware', (e) => (e as PerfEntry).hardware ?? '—'),
-    _Fact('Concurrency', (e) => '${e.concurrency}'),
-    _Fact(
+    CompareFact('Machine', (e) => e.machine),
+    CompareFact('Endpoint', (e) => (e as PerfEntry).report.endpoint),
+    CompareFact('Model', (e) => e.model.isEmpty ? '—' : e.model),
+    CompareFact('Hardware', (e) => (e as PerfEntry).hardware ?? '—'),
+    CompareFact('Concurrency', (e) => '${e.concurrency}'),
+    CompareFact(
       'Duration',
       (e) => '${(e as PerfEntry).report.params.durationSeconds} s',
     ),
-    _Fact('Prompts', (e) => (e as PerfEntry).report.params.sequenceType),
-    _Fact(
+    CompareFact('Prompts', (e) => (e as PerfEntry).report.params.sequenceType),
+    CompareFact(
       'Turns',
       (e) =>
           (e as PerfEntry).report.params.mode == 'first' ? 'first only' : 'all',
     ),
-    _Fact(
+    CompareFact(
       'Max tokens',
       (e) =>
           '${(e as PerfEntry).report.params.maxCompletionTokens ?? 'no cap'}',
     ),
-    _Fact(
+    CompareFact(
       'Ignore EOS',
       (e) => _yesNo((e as PerfEntry).report.params.ignoreEos),
     ),
-    _Fact(
+    CompareFact(
       'Reasoning effort',
       (e) => switch ((e as PerfEntry).report.params.reasoningEffort) {
         '' => 'default',
         final effort => effort,
       },
     ),
-    _Fact('Warm-up', (e) => _yesNo((e as PerfEntry).report.params.warmup)),
-    _Fact(
+    CompareFact('Warm-up', (e) => _yesNo((e as PerfEntry).report.params.warmup)),
+    CompareFact(
       'Run',
       (e) => (e as PerfEntry).report.cancelled ? 'stopped early' : 'complete',
     ),
   ],
   SavedKind.chat => [
-    _Fact('Machine', (e) => e.machine),
-    _Fact('Endpoint', (e) => (e as ChatEntry).benchmark.endpoint),
-    _Fact('Model', (e) => e.model.isEmpty ? '—' : e.model),
-    _Fact('Batch', (e) => '${e.concurrency}'),
-    _Fact(
+    CompareFact('Machine', (e) => e.machine),
+    CompareFact('Endpoint', (e) => (e as ChatEntry).benchmark.endpoint),
+    CompareFact('Model', (e) => e.model.isEmpty ? '—' : e.model),
+    CompareFact('Batch', (e) => '${e.concurrency}'),
+    CompareFact(
       'Max tokens',
       (e) => '${(e as ChatEntry).benchmark.maxTokens ?? 'unlimited'}',
     ),
-    _Fact(
+    CompareFact(
       'Temperature',
       (e) => '${(e as ChatEntry).benchmark.temperature ?? 'server default'}',
     ),
-    _Fact('Ignore EOS', (e) => _yesNo((e as ChatEntry).benchmark.ignoreEos)),
-    _Fact(
+    CompareFact('Ignore EOS', (e) => _yesNo((e as ChatEntry).benchmark.ignoreEos)),
+    CompareFact(
       'Reasoning effort',
       (e) => switch ((e as ChatEntry).benchmark.reasoningEffort) {
         '' => 'default',
         final effort => effort,
       },
     ),
-    _Fact('Prompt', (e) => (e as ChatEntry).benchmark.prompt),
+    CompareFact('Prompt', (e) => (e as ChatEntry).benchmark.prompt),
   ],
 };
 
-List<_Measure> _measures(SavedKind kind) {
+List<CompareMeasure> _measures(SavedKind kind) {
   switch (kind) {
     case SavedKind.perf:
       double? p(SavedEntry e, String label, double Function(PerfStatRow) pick) {
         final row = (e as PerfEntry).report.stat(label);
         return row == null ? null : pick(row);
       }
-      _Measure stat(
+      CompareMeasure stat(
         String name,
         String label,
         String which,
         double Function(PerfStatRow) pick, {
         int digits = 0,
-      }) => _Measure(
+      }) => CompareMeasure(
         '$name $which',
         (e) => p(e, label, pick),
         unit: 'ms',
-        better: _Better.lower,
+        better: Better.lower,
         digits: digits,
       );
       PerfEntry r(SavedEntry e) => e as PerfEntry;
       return [
-        _Measure(
+        CompareMeasure(
           'Throughput',
           (e) => e.throughput,
           unit: 'tok/s',
-          better: _Better.higher,
+          better: Better.higher,
           digits: 1,
         ),
-        _Measure(
+        CompareMeasure(
           'Requests/s',
           (e) => r(e).report.requestsPerSecond,
-          better: _Better.higher,
+          better: Better.higher,
           digits: 2,
         ),
-        _Measure('Requests', (e) => r(e).report.totalRequests.toDouble()),
-        _Measure('Errors', (e) => r(e).report.errorCount.toDouble()),
+        CompareMeasure('Requests', (e) => r(e).report.totalRequests.toDouble()),
+        CompareMeasure('Errors', (e) => r(e).report.errorCount.toDouble()),
         stat('TTFT', 'Time to first token', 'p50', (s) => s.p50),
         stat('TTFT', 'Time to first token', 'p90', (s) => s.p90),
         stat('TTFT', 'Time to first token', 'p99', (s) => s.p99),
@@ -201,66 +222,62 @@ List<_Measure> _measures(SavedKind kind) {
         stat('ITL', 'Inter-token latency', 'p99', (s) => s.p99, digits: 1),
         stat('Latency', 'Request latency', 'p50', (s) => s.p50),
         stat('Latency', 'Request latency', 'p99', (s) => s.p99),
-        _Measure(
+        CompareMeasure(
           'Output length avg',
           (e) => p(e, 'Output sequence length', (s) => s.avg),
           unit: 'tok',
         ),
-        _Measure(
+        CompareMeasure(
           'Energy',
           (e) => r(e).report.joulesPerToken,
           unit: 'J/tok',
-          better: _Better.lower,
+          better: Better.lower,
           digits: 3,
         ),
       ];
     case SavedKind.chat:
       ChatEntry b(SavedEntry e) => e as ChatEntry;
       return [
-        _Measure(
+        CompareMeasure(
           'Aggregate',
           (e) => e.throughput,
           unit: 'tok/s',
-          better: _Better.higher,
+          better: Better.higher,
           digits: 1,
         ),
-        _Measure(
+        CompareMeasure(
           'Per request',
           (e) => b(e).benchmark.averageTokensPerSecond,
           unit: 'tok/s',
-          better: _Better.higher,
+          better: Better.higher,
           digits: 1,
         ),
-        _Measure(
+        CompareMeasure(
           'TTFT median',
           (e) => e.ttftMs,
           unit: 'ms',
-          better: _Better.lower,
+          better: Better.lower,
         ),
-        _Measure(
+        CompareMeasure(
           'Elapsed',
           (e) => e.seconds,
           unit: 's',
-          better: _Better.lower,
+          better: Better.lower,
           digits: 1,
         ),
-        _Measure('Completed', (e) => b(e).benchmark.completed.toDouble()),
+        CompareMeasure('Completed', (e) => b(e).benchmark.completed.toDouble()),
       ];
   }
 }
 
-/// [v]'s change from [base] in percent, or null when there's no base.
-double? _change(double? v, double? base) =>
-    v == null || base == null || base == 0 ? null : (v - base) / base * 100;
-
 /// The setup rows [entries] have something for (no row of only dashes).
-List<_Fact> _shownFacts(List<SavedEntry> entries) => [
+List<CompareFact> compareFacts(List<SavedEntry> entries) => [
   for (final f in _facts(entries.first.kind))
     if (entries.any((e) => f.text(e) != '—')) f,
 ];
 
 /// The result rows [entries] have a number for.
-List<_Measure> _shownMeasures(List<SavedEntry> entries) => [
+List<CompareMeasure> compareMeasures(List<SavedEntry> entries) => [
   for (final m in _measures(entries.first.kind))
     if (entries.any((e) => m.value(e) != null)) m,
 ];
@@ -273,19 +290,21 @@ String compareMarkdown(List<SavedEntry> entries, int baseline) {
       s.replaceAll(RegExp(r'\s*[\r\n]+\s*'), ' ').replaceAll('|', r'\|');
   final rows = <List<String>>[
     ['', for (final e in entries) cell(e.name)],
-    for (final f in _shownFacts(entries))
+    for (final f in compareFacts(entries))
       [f.label, for (final e in entries) cell(f.text(e))],
-    for (final m in _shownMeasures(entries))
+    for (final m in compareMeasures(entries))
       [
         m.label,
         for (final (i, e) in entries.indexed)
           switch (m.value(e)) {
             null => '—',
-            final v => switch (i == baseline || m.better == null
-                ? null
-                : _change(v, m.value(entries[baseline]))) {
+            final v => switch (m.change(
+              e,
+              entries[baseline],
+              isBase: i == baseline,
+            )) {
               null => m.format(v),
-              final d => '${m.format(v)} (${_signed(d)})',
+              final d => '${m.format(v)} (${signedPercent(d)})',
             },
           },
       ],
@@ -306,7 +325,8 @@ String compareMarkdown(List<SavedEntry> entries, int baseline) {
   ].join('\n');
 }
 
-String _signed(double pct) {
+/// A change as shown: `+12.3%`, `−4.0%`, `±0%`.
+String signedPercent(double pct) {
   final s = pct.abs().toStringAsFixed(1);
   if (s == '0.0') return '±0%';
   return '${pct > 0 ? '+' : '−'}$s%';
@@ -407,14 +427,8 @@ class _CompareViewState extends State<_CompareView>
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final entries = widget.entries;
-    final palette = c.brightness == Brightness.dark
-        ? _seriesDark
-        : _seriesLight;
-    final colors = [
-      for (var i = 0; i < entries.length; i++) palette[i % palette.length],
-    ];
+    final colors = _runColors(context, entries.length);
     final names = [for (final e in entries) e.name];
     // Built here, not on every frame of the growing: the charts are the
     // same ones throughout, only the one alone is laid out again.
@@ -666,93 +680,39 @@ class _CompareBody extends StatelessWidget {
         );
         final total = labelWidth + column * entries.length;
 
-        Widget row(Widget label, List<Widget> cells, {bool header = false}) =>
-            Container(
-              constraints: BoxConstraints(minHeight: header ? 52 : 30),
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: c.borderMuted)),
-              ),
-              child: IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      width: labelWidth,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: label,
-                      ),
-                    ),
-                    for (final (i, cell) in cells.indexed)
-                      Container(
-                        width: column,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                          vertical: 6,
-                        ),
-                        alignment: Alignment.centerLeft,
-                        color: table && i == baseline ? c.surfaceMuted : null,
-                        child: cell,
-                      ),
-                  ],
-                ),
-              ),
-            );
-
-        Widget factRow(_Fact f) {
-          final texts = [for (final e in entries) f.text(e)];
-          // What differs between the runs stands out; what they share
-          // recedes.
-          final color = texts.toSet().length > 1 ? c.textPrimary : c.textMuted;
-          return row(
-            Text(f.label, style: context.text.small.copyWith(color: color)),
-            [
-              for (final t in texts)
-                Text(
-                  t,
-                  style: context.text.monoSmall.copyWith(color: color),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-            ],
-          );
-        }
-
-        Widget section(String title) => Padding(
-          padding: const EdgeInsets.only(
-            top: AppSpacing.lg,
-            bottom: AppSpacing.xs,
-          ),
-          child: SectionLabel(title),
-        );
-
         final header = SizedBox(
           height: _headerHeight,
-          child: row(const SizedBox(), header: true, [
-            for (final (i, e) in entries.indexed)
-              // A click on a name: over the table it makes that run the
-              // baseline, over the charts it takes the run out or puts it
-              // back — one always stays.
-              if (table)
-                _RunHeader(
-                  entry: e,
-                  color: colors[i],
-                  baseline: i == baseline,
-                  action: 'make baseline',
-                  onTap: () => onBaseline(i),
-                )
-              else
-                _RunHeader(
-                  entry: e,
-                  color: colors[i],
-                  hidden: hidden.contains(i),
-                  action: hidden.contains(i) ? 'show' : 'hide',
-                  onTap:
-                      hidden.contains(i) || hidden.length < entries.length - 1
-                      ? () => onHide(i)
-                      : null,
-                ),
-          ]),
+          child: _CompareRow(
+            labelWidth: labelWidth,
+            column: column,
+            marked: table ? baseline : null,
+            minHeight: 52,
+            cells: [
+              for (final (i, e) in entries.indexed)
+                // A click on a name: over the table it makes that run the
+                // baseline, over the charts it takes the run out or puts it
+                // back — one always stays.
+                if (table)
+                  _RunHeader(
+                    entry: e,
+                    color: colors[i],
+                    baseline: i == baseline,
+                    action: 'make baseline',
+                    onTap: () => onBaseline(i),
+                  )
+                else
+                  _RunHeader(
+                    entry: e,
+                    color: colors[i],
+                    hidden: hidden.contains(i),
+                    action: hidden.contains(i) ? 'show' : 'hide',
+                    onTap:
+                        hidden.contains(i) || hidden.length < entries.length - 1
+                        ? () => onHide(i)
+                        : null,
+                  ),
+            ],
+          ),
         );
         Widget body = charts != null
             ? Column(
@@ -799,27 +759,11 @@ class _CompareBody extends StatelessWidget {
                     // scrolled out of sight too.
                     child: RepaintBoundary(
                       key: contentKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          section('SETUP'),
-                          for (final f in _shownFacts(entries)) factRow(f),
-                          section('RESULTS'),
-                          for (final m in _shownMeasures(entries))
-                            row(Text(m.label, style: context.text.small), [
-                              for (final (i, e) in entries.indexed)
-                                _MeasureCell(
-                                  measure: m,
-                                  value: m.value(e),
-                                  change: i == baseline || m.better == null
-                                      ? null
-                                      : _change(
-                                          m.value(e),
-                                          m.value(entries[baseline]),
-                                        ),
-                                ),
-                            ]),
-                        ],
+                      child: _CompareTable(
+                        entries: entries,
+                        baseline: baseline,
+                        labelWidth: labelWidth,
+                        column: column,
                       ),
                     ),
                   ),
@@ -837,6 +781,188 @@ class _CompareBody extends StatelessWidget {
       },
     );
   }
+}
+
+/// The runs' setup and results, a row each, against the [baseline].
+class _CompareTable extends StatelessWidget {
+  const _CompareTable({
+    required this.entries,
+    required this.baseline,
+    required this.labelWidth,
+    required this.column,
+  });
+
+  final List<SavedEntry> entries;
+  final int baseline;
+  final double labelWidth;
+  final double column;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+
+    Widget row(Widget label, List<Widget> cells) => _CompareRow(
+      labelWidth: labelWidth,
+      column: column,
+      marked: baseline,
+      label: label,
+      cells: cells,
+    );
+
+    Widget factRow(CompareFact f) {
+      final texts = [for (final e in entries) f.text(e)];
+      // What differs between the runs stands out; what they share recedes.
+      final color = texts.toSet().length > 1 ? c.textPrimary : c.textMuted;
+      return row(
+        Text(f.label, style: context.text.small.copyWith(color: color)),
+        [
+          for (final t in texts)
+            Text(
+              t,
+              style: context.text.monoSmall.copyWith(color: color),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+        ],
+      );
+    }
+
+    Widget section(String title) => Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.lg, bottom: AppSpacing.xs),
+      child: SectionLabel(title),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        section('SETUP'),
+        for (final f in compareFacts(entries)) factRow(f),
+        section('RESULTS'),
+        for (final m in compareMeasures(entries))
+          row(Text(m.label, style: context.text.small), [
+            for (final (i, e) in entries.indexed)
+              _MeasureCell(
+                measure: m,
+                value: m.value(e),
+                change: m.change(e, entries[baseline], isBase: i == baseline),
+              ),
+          ]),
+      ],
+    );
+  }
+}
+
+/// A line across the runs' columns: the table's, or the names over it.
+class _CompareRow extends StatelessWidget {
+  const _CompareRow({
+    required this.labelWidth,
+    required this.column,
+    required this.cells,
+    this.label,
+    this.marked,
+    this.minHeight = 30,
+  });
+
+  final double labelWidth;
+  final double column;
+  final Widget? label;
+  final List<Widget> cells;
+
+  /// The cell with a background: the baseline's.
+  final int? marked;
+  final double minHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      constraints: BoxConstraints(minHeight: minHeight),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: c.borderMuted)),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: labelWidth,
+              child: Align(alignment: Alignment.centerLeft, child: label),
+            ),
+            for (final (i, cell) in cells.indexed)
+              Container(
+                width: column,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: 6,
+                ),
+                alignment: Alignment.centerLeft,
+                color: i == marked ? c.surfaceMuted : null,
+                child: cell,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A comparison all at once, for where there's nothing to click (the zml-lab
+/// command's picture): the runs' names, the table against the first of
+/// them, and the charts.
+class ComparePicture extends StatelessWidget {
+  const ComparePicture({super.key, required this.entries});
+
+  final List<SavedEntry> entries;
+
+  /// The narrowest it fits in.
+  static double widthFor(int runs) =>
+      _CompareBody._labelWidth + _CompareBody._minColumn * runs;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final colors = _runColors(context, entries.length);
+      final charts = compareCharts(entries);
+      const labelWidth = _CompareBody._labelWidth;
+      final column = (constraints.maxWidth - labelWidth) / entries.length;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _CompareRow(
+            labelWidth: labelWidth,
+            column: column,
+            marked: 0,
+            minHeight: 52,
+            cells: [
+              for (final (i, e) in entries.indexed)
+                _RunHeader(
+                  entry: e,
+                  color: colors[i],
+                  baseline: i == 0,
+                  action: '',
+                  onTap: null,
+                ),
+            ],
+          ),
+          _CompareTable(
+            entries: entries,
+            baseline: 0,
+            labelWidth: labelWidth,
+            column: column,
+          ),
+          if (charts.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.xl),
+            CompareCharts(
+              charts: charts,
+              names: [for (final e in entries) e.name],
+              colors: colors,
+            ),
+          ],
+        ],
+      );
+    },
+  );
 }
 
 /// The charts under the runs' names: their [grid], and over it the chart
@@ -1034,7 +1160,7 @@ class _MeasureCell extends StatelessWidget {
     required this.change,
   });
 
-  final _Measure measure;
+  final CompareMeasure measure;
   final double? value;
 
   /// Percent change against the baseline, when it's measured.
@@ -1051,20 +1177,18 @@ class _MeasureCell extends StatelessWidget {
       );
     }
     final d = change;
-    final Color? tint;
-    if (d == null || d.abs() < 0.05) {
-      tint = null;
-    } else {
-      final better = (d > 0) == (measure.better == _Better.higher);
-      tint = better ? c.statusRunning : c.statusFailed;
-    }
+    final tint = switch (d == null ? null : measure.improves(d)) {
+      true => c.statusRunning,
+      false => c.statusFailed,
+      null => null,
+    };
     return Row(
       children: [
         Text(measure.format(v), style: context.text.mono),
         if (d != null) ...[
           const SizedBox(width: AppSpacing.sm),
           Text(
-            _signed(d),
+            signedPercent(d),
             style: context.text.monoSmall.copyWith(color: tint ?? c.textFaint),
           ),
         ],

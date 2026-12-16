@@ -7,12 +7,19 @@ import 'package:window_manager/window_manager.dart';
 import 'dart:async';
 
 import 'app.dart';
+import 'cli/cli.dart';
 import 'core/bootstrap.dart';
+import 'core/database/database_provider.dart';
 import 'core/logging/app_log.dart';
 import 'features/perf/domain/run_recorder.dart';
 import 'features/settings/application/settings_controller.dart';
 import 'repositories/endpoint_repository.dart';
 import 'repositories/machine_repository.dart';
+
+/// The `zml-lab` command's entry point, on an engine without a window (Launch
+/// in macos/Runner/AppDelegate.swift).
+@pragma('vm:entry-point')
+Future<void> cliMain(List<String> args) => runCli(args);
 
 Future<void> main() async {
   // Diagnostic log to /tmp/zml_lab.log so a crash leaves a trail even for the
@@ -101,6 +108,8 @@ Future<void> _run() async {
       debugPrint('purgeTrashedRuns failed: $e');
     }),
   );
+  // Runs the zml-lab command saves show up as they're saved.
+  if (!kIsWeb) container.read(appDatabaseProvider).watchOtherProcesses();
   AppLog.write('boot ok — starting UI');
 
   runApp(

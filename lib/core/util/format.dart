@@ -34,9 +34,14 @@ const _months = [
 String formatWhen(DateTime then, {DateTime? now}) {
   now ??= DateTime.now();
   if (now.difference(then).inDays < 7) return formatAgo(then, now: now);
-  final day = '${_months[then.month - 1]} ${then.day}';
-  return then.year == now.year ? day : '$day, ${then.year}';
+  return then.year == now.year
+      ? '${_months[then.month - 1]} ${then.day}'
+      : formatDay(then);
 }
+
+/// A day whatever today is: `Oct 12, 2026`.
+String formatDay(DateTime day) =>
+    '${_months[day.month - 1]} ${day.day}, ${day.year}';
 
 /// Compact "time since": `just now`, `5m ago`, `3h ago`, `2d ago`.
 String formatAgo(DateTime then, {DateTime? now}) {

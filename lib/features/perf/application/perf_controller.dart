@@ -652,8 +652,14 @@ class PerfController extends _$PerfController {
       errors: report.errorCount,
       liveTps: report.tokensPerSecond,
     );
-    unawaited(_writeRunFile(seq, report));
+    _recorded = _writeRunFile(seq, report);
   }
+
+  Future<void> _recorded = Future.value();
+
+  /// Completes once the finished run's recording is written (or couldn't be):
+  /// [PerfRun.runFile] is settled from then on.
+  Future<void> get recorded => _recorded;
 
   /// Stops the benchmarker: in-flight requests are cancelled, the CSV
   /// flushed, and a partial report still lands. During
