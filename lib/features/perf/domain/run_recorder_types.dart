@@ -6,6 +6,13 @@ const runFileExtension = '.jsonl.gz';
 /// The `schema_version` of the run files ZML-Lab writes.
 const runSchemaVersion = 1;
 
+/// How many unsaved runs are kept, the app's and the command's together.
+const unsavedKept = 20;
+
+/// An unsaved run's recording, and when it was last written (`zml-lab edit`
+/// changes it).
+typedef UnsavedRunFile = ({String path, DateTime modified});
+
 /// A run file's rows in the order they were recorded: the streamed chunks,
 /// and each zml-smi reading with when it was taken.
 class RunRows {

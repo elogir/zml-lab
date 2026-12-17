@@ -9,16 +9,26 @@ Future<({String name, String notes})?> showSaveRunDialog(
   BuildContext context, {
   required String title,
   required String defaultName,
+  String defaultNotes = '',
 }) => showAppDialog(
   context,
-  (context) => _SaveRunDialog(title: title, defaultName: defaultName),
+  (context) => _SaveRunDialog(
+    title: title,
+    defaultName: defaultName,
+    defaultNotes: defaultNotes,
+  ),
 );
 
 class _SaveRunDialog extends StatefulWidget {
-  const _SaveRunDialog({required this.title, required this.defaultName});
+  const _SaveRunDialog({
+    required this.title,
+    required this.defaultName,
+    required this.defaultNotes,
+  });
 
   final String title;
   final String defaultName;
+  final String defaultNotes;
 
   @override
   State<_SaveRunDialog> createState() => _SaveRunDialogState();
@@ -26,7 +36,7 @@ class _SaveRunDialog extends StatefulWidget {
 
 class _SaveRunDialogState extends State<_SaveRunDialog> {
   late final _name = TextEditingController(text: widget.defaultName);
-  final _notes = TextEditingController();
+  late final _notes = TextEditingController(text: widget.defaultNotes);
 
   @override
   void dispose() {

@@ -16,6 +16,10 @@ enum SavedKind {
   };
 }
 
+/// What the Saved benchmarks tab shows: the saved runs or, on their own, the
+/// perf runs that weren't saved.
+enum SavedPlace { saved, unsaved }
+
 /// A saved run of either kind, seen through one lens so the tab can filter,
 /// sort, list and compare them alike.
 sealed class SavedEntry {
@@ -57,9 +61,12 @@ sealed class SavedEntry {
 }
 
 class PerfEntry extends SavedEntry {
-  const PerfEntry(this.report);
+  const PerfEntry(this.report, {this.unsaved = false});
 
   final PerfReport report;
+
+  /// Whether it's one of the unsaved runs: nothing but its recording.
+  final bool unsaved;
 
   @override
   SavedKind get kind => SavedKind.perf;
@@ -171,6 +178,7 @@ enum SavedSortKey {
 /// The tab's filters, sort and selection.
 class SavedBrowse {
   const SavedBrowse({
+    this.place = SavedPlace.saved,
     this.query = '',
     this.kind,
     this.machine,
@@ -181,6 +189,7 @@ class SavedBrowse {
     this.selected = const {},
   });
 
+  final SavedPlace place;
   final String query;
 
   /// Null = both kinds.
@@ -217,6 +226,7 @@ class SavedBrowse {
     SavedView? view,
     Set<String>? selected,
   }) => SavedBrowse(
+    place: place,
     query: query ?? this.query,
     kind: identical(kind, _unset) ? this.kind : kind as SavedKind?,
     machine: identical(machine, _unset) ? this.machine : machine as String?,

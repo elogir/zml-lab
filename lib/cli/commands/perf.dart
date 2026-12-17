@@ -17,10 +17,10 @@ import '../../models/perf_report.dart';
 import '../../repositories/machine_repository.dart';
 import '../cli_error.dart';
 import '../output.dart';
+import '../runs.dart';
 import '../target.dart';
 import '../term/chart.dart';
 import '../term/style.dart';
-import '../unsaved.dart';
 
 /// `zml-lab perf`: a run of the Perf tab's benchmark.
 class PerfCommand extends Command<int> {
@@ -289,8 +289,8 @@ class PerfCommand extends Command<int> {
         'c=${r.params.concurrency}',
       ].join(' · ');
 
-  /// Saves the run and writes its file, as asked. A run that isn't saved is
-  /// set aside, for `zml-lab save` to change that.
+  /// Saves the run and writes its file, as asked. A run that isn't saved
+  /// stays among the unsaved ones, under its name.
   Future<void> _keep(
     ArgResults args,
     PerfController controller,
@@ -299,13 +299,12 @@ class PerfCommand extends Command<int> {
   ) async {
     final report = done.report!;
     final name = _name(args, report);
-    final recording = done.runFile;
     // First what can't go wrong on a file the options name.
     if (args.flag('save')) {
       await controller.saveReport(name);
       stderr.writeln('Saved as "$name"');
-    } else if (recording != null) {
-      await keepUnsaved(recording, report.id, name: name);
+    } else if (done.runFile case final file?) {
+      await rewriteRunMeta(file, await namedMeta(file, name));
       if (stderr.hasTerminal) {
         stderr.writeln(
           TermStyle.of(stderr)
@@ -313,23 +312,20 @@ class PerfCommand extends Command<int> {
         );
       }
     }
-    try {
-      if (out == null) return;
-      if (recording == null) {
-        throw CliError(done.message ?? "the run wasn't recorded");
-      }
-      await writeFile(
-        out,
-        (_) async => exportRun(
-          runFile: recording,
-          meta: await namedMeta(recording, name),
-          out: out,
-        ),
-      );
-      stderr.writeln('Wrote $out');
-    } finally {
-      if (!args.flag('save')) await deleteRun(report.id);
+    if (out == null) return;
+    final recording = runRecording(report.id);
+    if (recording == null) {
+      throw CliError(done.message ?? "the run wasn't recorded");
     }
+    await writeFile(
+      out,
+      (_) async => exportRun(
+        runFile: recording,
+        meta: await namedMeta(recording, name),
+        out: out,
+      ),
+    );
+    stderr.writeln('Wrote $out');
   }
 }
 

@@ -16,7 +16,6 @@ import 'package:zml_lab/cli/output.dart';
 import 'package:zml_lab/cli/runs.dart';
 import 'package:zml_lab/cli/target.dart';
 import 'package:zml_lab/cli/term/style.dart';
-import 'package:zml_lab/cli/unsaved.dart';
 import 'package:zml_lab/features/perf/application/perf_controller.dart';
 import 'package:zml_lab/features/perf/domain/run_recorder.dart';
 import 'package:zml_lab/features/saved_benchmarks/domain/saved_entry.dart';
@@ -128,8 +127,8 @@ void main() {
       tmp.deleteSync(recursive: true);
     });
 
-    /// A run's recording, as the benchmarker leaves it.
-    String record(String id) {
+    /// A run's recording, as the Perf tab and `perf` leave it.
+    void record(String id, {String? name}) {
       final request = {
         'type': 'request', 'id': 'c0-0', 'conversation': 'c0', 'turn': 0, //
         'sent_us': 0, 'end_us': 300, 'input_tokens': 1, 'output_tokens': 2,
@@ -139,19 +138,19 @@ void main() {
       final lines = [
         {
           'type': 'meta', 'schema_version': 1, 't0_unix_us': 1, //
-          'run_id': id, 'label': 'automatic',
+          'run_id': id, 'label': name ?? id,
         },
         request,
       ].map(jsonEncode).join('\n');
-      final file = File(runFilePath(id))
+      File(unsavedRunPath(id))
+        ..createSync(recursive: true)
         ..writeAsBytesSync(gzip.encode(utf8.encode('$lines\n')));
-      return file.path;
     }
 
-    test('are set aside under their name, the newest first', () async {
+    test('are there under their name, the newest first', () async {
       expect(() => unsavedRun('u1'), _error('no unsaved runs'));
-      await keepUnsaved(record('p-1'), 'p-1', name: 'first');
-      await keepUnsaved(record('p-2'), 'p-2', name: 'second');
+      record('p-1', name: 'first');
+      record('p-2', name: 'second');
 
       expect(
         [for (final r in await unsavedRuns()) r.name],
@@ -165,14 +164,39 @@ void main() {
     });
 
     test('are only so many', () async {
-      for (var i = 0; i < unsavedKept + 2; i++) {
-        final id = 'p-${100 + i}';
-        await keepUnsaved(record(id), id, name: id);
+      Future<void> run(int i) async {
+        await dropOldUnsavedRuns();
+        record('p-${100 + i}');
       }
-      final files = unsavedRunFiles();
+
+      for (var i = 0; i < unsavedKept + 2; i++) {
+        await run(i);
+      }
+      var files = unsavedRunFiles();
       expect(files, hasLength(unsavedKept));
-      expect(files.first, endsWith('/p-${100 + unsavedKept + 1}.jsonl.gz'));
-      expect(files.last, endsWith('/p-102.jsonl.gz'));
+      expect(files.first, unsavedRunPath('p-${100 + unsavedKept + 1}'));
+      expect(files.last, unsavedRunPath('p-102'));
+      expect(File(unsavedRunPath('p-100')).existsSync(), isFalse);
+
+      // One that's saved right away costs the oldest nothing.
+      final last = files.last;
+      await run(50);
+      expect(unsavedRunFiles(), isNot(contains(last)));
+      expect(await keepUnsavedRun('p-150'), runFilePath('p-150'));
+      files = unsavedRunFiles();
+      expect(files, hasLength(unsavedKept));
+      expect(files.last, last);
+    });
+
+    test('that are saved or gone since are found, or not', () async {
+      record('p-1');
+      expect(runRecording('p-1'), unsavedRunPath('p-1'));
+      expect(await keepUnsavedRun('p-1'), runFilePath('p-1'));
+      // Again, once `zml-lab save` or the app has done it.
+      expect(await keepUnsavedRun('p-1'), runFilePath('p-1'));
+      expect(runRecording('p-1'), runFilePath('p-1'));
+      expect(await keepUnsavedRun('p-2'), isNull);
+      await deleteUnsavedRun('p-2');
     });
   });
 

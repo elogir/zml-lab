@@ -8,17 +8,23 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/util/format.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../models/settings.dart' show SavedView;
+import '../../perf/domain/run_recorder_types.dart' show unsavedKept;
 import '../../perf/presentation/perf_report_detail.dart';
 import '../application/saved_benchmarks_providers.dart';
 import '../domain/saved_entry.dart';
 import 'compare_view.dart';
 import 'export_runs_button.dart';
+import 'save_unsaved_run.dart';
 import 'saved_benchmark_detail.dart';
 import 'saved_table.dart';
 
-/// Opens a saved run's detail popup.
+/// Opens a run's detail popup.
 void openSavedEntry(BuildContext context, SavedEntry entry) => switch (entry) {
-  PerfEntry(:final report) => showPerfReportDetail(context, report),
+  PerfEntry(:final report, :final unsaved) => showPerfReportDetail(
+    context,
+    report,
+    unsaved: unsaved,
+  ),
   ChatEntry(:final benchmark) => showSavedBenchmarkDetail(context, benchmark),
 };
 
@@ -41,7 +47,7 @@ void pickSavedEntry(WidgetRef ref, SavedEntry entry) {
       .pick(
         entry.id,
         order: [
-          for (final e in browse.layout(ref.read(savedEntriesProvider))) e.id,
+          for (final e in browse.layout(ref.read(browsedEntriesProvider))) e.id,
         ],
         extend: HardwareKeyboard.instance.isShiftPressed,
       );
@@ -86,8 +92,10 @@ class _SavedBenchmarksScreenState extends ConsumerState<SavedBenchmarksScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final all = ref.watch(savedEntriesProvider);
+    final all = ref.watch(browsedEntriesProvider);
     final browse = ref.watch(savedBrowserProvider);
+    final unsaved = browse.place == SavedPlace.unsaved;
+    final waiting = ref.watch(unsavedFilesProvider).length;
     final shown = browse.layout(all);
     final reports = [
       for (final e in shown)
@@ -112,8 +120,11 @@ class _SavedBenchmarksScreenState extends ConsumerState<SavedBenchmarksScreen> {
         children: [
           ScreenHeader(
             title: 'Saved benchmarks',
-            subtitle:
-                'Named snapshots of past runs — chat benchmarks and perf reports.',
+            subtitle: unsaved
+                ? 'The last $unsavedKept perf runs you didn\'t save, from the '
+                      'Perf tab and zml-lab perf.'
+                : 'Named snapshots of past runs — chat benchmarks and perf '
+                      'reports.',
             trailing: kIsWeb
                 ? null
                 : Row(
@@ -125,24 +136,33 @@ class _SavedBenchmarksScreenState extends ConsumerState<SavedBenchmarksScreen> {
                         entries: shown,
                         label: browse.filtered ? 'Export shown' : 'Export all',
                       ),
-                      const SizedBox(width: AppSpacing.sm),
-                      AppButton(
-                        label: _importing ? 'Importing' : 'Import',
-                        icon: AppIcons.upload,
-                        onPressed: _importing ? null : _pickFiles,
-                      ),
+                      // It adds to the saved runs.
+                      if (!unsaved) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        AppButton(
+                          label: _importing ? 'Importing' : 'Import',
+                          icon: AppIcons.upload,
+                          onPressed: _importing ? null : _pickFiles,
+                        ),
+                      ],
                     ],
                   ),
           ),
           const SizedBox(height: AppSpacing.lg),
-          _FilterBar(all: all, shown: shown.length),
+          _FilterBar(all: all, shown: shown.length, waiting: waiting),
           const SizedBox(height: AppSpacing.lg),
           Expanded(
             child: Stack(
               children: [
                 Positioned.fill(
                   child: shown.isEmpty
-                      ? _EmptyState(filtered: all.isNotEmpty && browse.filtered)
+                      // Nothing yet, while the unsaved runs are read.
+                      ? unsaved && all.isEmpty && waiting > 0
+                            ? const SizedBox.shrink()
+                            : _EmptyState(
+                                place: browse.place,
+                                filtered: all.isNotEmpty && browse.filtered,
+                              )
                       : SingleChildScrollView(
                           // Room to scroll the last row clear of the
                           // selection bar.
@@ -189,7 +209,7 @@ class _SavedBenchmarksScreenState extends ConsumerState<SavedBenchmarksScreen> {
       label: 'Drop to import',
       detail:
           'Perf runs (.jsonl.gz), chat benchmarks (.json) or a .zip of them',
-      enabled: !_importing,
+      enabled: !_importing && !unsaved,
       onDrop: _import,
       child: screen,
     );
@@ -268,12 +288,19 @@ class _ImportSummary extends StatelessWidget {
   }
 }
 
-/// Search, the filters, the result count, sort and view.
+/// Saved or unsaved, search, the filters, the result count, sort and view.
 class _FilterBar extends ConsumerWidget {
-  const _FilterBar({required this.all, required this.shown});
+  const _FilterBar({
+    required this.all,
+    required this.shown,
+    required this.waiting,
+  });
 
   final List<SavedEntry> all;
   final int shown;
+
+  /// How many unsaved runs there are.
+  final int waiting;
 
   static const _sorts = [
     (SavedSortKey.date, true, 'Newest first'),
@@ -309,15 +336,17 @@ class _FilterBar extends ConsumerWidget {
       runSpacing: AppSpacing.sm,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        PillTabs<SavedKind?>(
-          options: [
-            const SegmentOption(value: null, label: 'All'),
-            for (final k in SavedKind.values)
-              SegmentOption(value: k, label: k.label),
-          ],
-          value: browse.kind,
-          onChanged: browser.setKind,
-        ),
+        // The unsaved ones are all perf runs.
+        if (browse.place == SavedPlace.saved)
+          PillTabs<SavedKind?>(
+            options: [
+              const SegmentOption(value: null, label: 'All'),
+              for (final k in SavedKind.values)
+                SegmentOption(value: k, label: k.label),
+            ],
+            value: browse.kind,
+            onChanged: browser.setKind,
+          ),
         _FacetMenu(
           noun: 'machine',
           icon: AppIcons.machines,
@@ -365,8 +394,23 @@ class _FilterBar extends ConsumerWidget {
       children: [
         Row(
           children: [
+            if (!kIsWeb) ...[
+              SegmentedControl<SavedPlace>(
+                options: [
+                  const SegmentOption(value: SavedPlace.saved, label: 'Saved'),
+                  SegmentOption(
+                    value: SavedPlace.unsaved,
+                    label: waiting == 0 ? 'Unsaved' : 'Unsaved  $waiting',
+                  ),
+                ],
+                value: browse.place,
+                onChanged: browser.setPlace,
+              ),
+              const SizedBox(width: AppSpacing.md),
+            ],
             Expanded(
               child: AppSearchField(
+                key: ValueKey(browse.place),
                 hintText: 'Search names, machines, models, tags, notes',
                 initialValue: browse.query,
                 onChanged: browser.setQuery,
@@ -507,6 +551,7 @@ class _SelectionBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final ids = ref.watch(savedBrowserProvider.select((b) => b.selected));
+    final place = ref.watch(savedBrowserProvider.select((b) => b.place));
     final browser = ref.read(savedBrowserProvider.notifier);
     final picked = [
       for (final e in all)
@@ -524,7 +569,9 @@ class _SelectionBar extends ConsumerWidget {
       final n = picked.length;
       final ok = await showConfirmDialog(
         context,
-        title: 'Delete $n saved ${n == 1 ? 'run' : 'runs'}?',
+        title:
+            'Delete $n ${place.name} '
+            '${n == 1 ? 'run' : 'runs'}?',
         message: kinds.contains(SavedKind.perf)
             ? 'Perf runs go with their recordings. You can undo this for a '
                   'few seconds.'
@@ -639,13 +686,15 @@ class _PerfReportCard extends ConsumerWidget {
       selected: selected,
       onTap: () => tapSavedEntry(context, ref, entry),
       onSelect: () => pickSavedEntry(ref, entry),
+      onSave: entry.unsaved ? () => saveUnsavedRun(context, ref, r) : null,
       onDelete: () => browser.delete([entry]),
       topRight: Text(formatWhen(r.createdAt), style: context.text.smallMuted),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.only(right: 72),
+            // Room for the hover buttons.
+            padding: EdgeInsets.only(right: entry.unsaved ? 92 : 72),
             child: Row(
               children: [
                 Icon(AppIcons.perf, size: 12, color: c.textFaint),
@@ -867,8 +916,9 @@ class _Metric extends StatelessWidget {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({this.filtered = false});
+  const _EmptyState({required this.place, this.filtered = false});
 
+  final SavedPlace place;
   final bool filtered;
 
   @override
@@ -881,13 +931,19 @@ class _EmptyState extends StatelessWidget {
           Icon(AppIcons.savedBenchmarks, size: 26, color: c.textFaint),
           const SizedBox(height: AppSpacing.md),
           Text(
-            filtered ? 'No matching benchmarks' : 'No saved benchmarks',
+            filtered
+                ? 'No matching benchmarks'
+                : place == SavedPlace.unsaved
+                ? 'No unsaved runs'
+                : 'No saved benchmarks',
             style: context.text.bodySecondary,
           ),
           const SizedBox(height: 4),
           Text(
             filtered
                 ? 'Try a different search or filter.'
+                : place == SavedPlace.unsaved
+                ? 'A perf run you don\'t save can still be, from here.'
                 : 'Run a benchmark, then Save it to keep it here — or Import '
                       '${FileDropTarget.works ? '(or drop here) ' : ''}runs '
                       'exported from ZML-Lab or a perf run file.',

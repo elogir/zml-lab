@@ -6,6 +6,7 @@ import '../../../core/util/format.dart';
 import '../../../core/widgets/widgets.dart';
 import '../application/saved_benchmarks_providers.dart';
 import '../domain/saved_entry.dart';
+import 'save_unsaved_run.dart';
 import 'saved_benchmarks_screen.dart';
 
 /// A sort's name when it's none of the sort menu's presets.
@@ -22,7 +23,12 @@ String sortColumnLabel(SavedSortKey key) => switch (key) {
 
 const double _rowHeight = 36;
 const double _checkWidth = 34;
-const double _actionWidth = 30;
+
+/// Delete, and Save on the unsaved runs.
+double _actionsWidth(SavedPlace place) => switch (place) {
+  SavedPlace.saved => 30,
+  SavedPlace.unsaved => 56,
+};
 
 /// One column: a flexible share of the width, or a fixed one (the numbers,
 /// right-aligned).
@@ -47,7 +53,7 @@ class SavedTable extends ConsumerWidget {
 
   /// The columns that fit [width], the least telling dropped first, so the
   /// name and machine keep ~200 px between them.
-  List<_Column> _columns(double width) {
+  List<_Column> _columns(double width, SavedPlace place) {
     final perf = kind == SavedKind.perf;
     return [
       const _Column(SavedSortKey.name, 'Name', flex: 3),
@@ -58,7 +64,12 @@ class SavedTable extends ConsumerWidget {
       if (width >= 600) const _Column(SavedSortKey.ttft, 'TTFT p50', width: 96),
       if (width >= 900)
         const _Column(SavedSortKey.duration, 'Duration', width: 92),
-      if (width >= 600) const _Column(SavedSortKey.date, 'Saved', width: 96),
+      if (width >= 600)
+        _Column(
+          SavedSortKey.date,
+          place == SavedPlace.saved ? 'Saved' : 'Ran',
+          width: 96,
+        ),
     ];
   }
 
@@ -73,7 +84,7 @@ class SavedTable extends ConsumerWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = _columns(constraints.maxWidth);
+        final columns = _columns(constraints.maxWidth, browse.place);
         return AppPanel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -102,7 +113,7 @@ class SavedTable extends ConsumerWidget {
                           onTap: () => browser.sortBy(col.key),
                         ),
                       ),
-                    const SizedBox(width: _actionWidth),
+                    SizedBox(width: _actionsWidth(browse.place)),
                   ],
                 ),
               ),
@@ -110,6 +121,7 @@ class SavedTable extends ConsumerWidget {
                 _Row(
                   entry: e,
                   columns: columns,
+                  actionsWidth: _actionsWidth(browse.place),
                   selected: browse.selected.contains(e.id),
                   last: i == entries.length - 1,
                 ),
@@ -224,12 +236,14 @@ class _Row extends ConsumerWidget {
   const _Row({
     required this.entry,
     required this.columns,
+    required this.actionsWidth,
     required this.selected,
     required this.last,
   });
 
   final SavedEntry entry;
   final List<_Column> columns;
+  final double actionsWidth;
   final bool selected;
   final bool last;
 
@@ -316,15 +330,29 @@ class _Row extends ConsumerWidget {
             ),
             for (final col in columns) _sized(col, _cell(context, col)),
             SizedBox(
-              width: _actionWidth,
+              width: actionsWidth,
               child: hovered
-                  ? AppIconButton(
-                      icon: AppIcons.delete,
-                      size: 13,
-                      color: c.textMuted,
-                      hoverColor: c.statusFailed,
-                      padding: const EdgeInsets.all(5),
-                      onPressed: () => browser.delete([entry]),
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (entry case PerfEntry(unsaved: true, :final report))
+                          AppIconButton(
+                            icon: AppIcons.save,
+                            size: 13,
+                            color: c.textMuted,
+                            padding: const EdgeInsets.all(5),
+                            onPressed: () =>
+                                saveUnsavedRun(context, ref, report),
+                          ),
+                        AppIconButton(
+                          icon: AppIcons.delete,
+                          size: 13,
+                          color: c.textMuted,
+                          hoverColor: c.statusFailed,
+                          padding: const EdgeInsets.all(5),
+                          onPressed: () => browser.delete([entry]),
+                        ),
+                      ],
                     )
                   : null,
             ),

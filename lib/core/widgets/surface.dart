@@ -49,6 +49,7 @@ class AppCard extends StatelessWidget {
     this.onTap,
     this.onSelect,
     this.onDuplicate,
+    this.onSave,
     this.onDelete,
     this.topRight,
     this.padding = const EdgeInsets.all(AppSpacing.lg),
@@ -67,6 +68,10 @@ class AppCard extends StatelessWidget {
   /// If set, a duplicate button appears in the top-right corner on hover
   /// (left of the delete button).
   final VoidCallback? onDuplicate;
+
+  /// If set, a save button appears in the top-right corner on hover (left of
+  /// the delete button).
+  final VoidCallback? onSave;
 
   /// If set, a delete button appears in the top-right corner on hover (left
   /// of the check box).
@@ -110,8 +115,8 @@ class AppCard extends StatelessWidget {
                 ),
               );
         final showActions =
-            (onDelete != null || onDuplicate != null || onSelect != null) &&
-            hovered;
+            hovered &&
+            [onDelete, onSave, onDuplicate, onSelect].any((a) => a != null);
         final idle = selected && select != null ? select : topRight;
         final showTopRight = idle != null && !showActions;
         if (showActions || showTopRight) {
@@ -135,6 +140,13 @@ class AppCard extends StatelessWidget {
                                   size: 14,
                                   color: c.textMuted,
                                   onPressed: onDuplicate,
+                                ),
+                              if (onSave != null)
+                                AppIconButton(
+                                  icon: AppIcons.save,
+                                  size: 14,
+                                  color: c.textMuted,
+                                  onPressed: onSave,
                                 ),
                               if (onDelete != null)
                                 AppIconButton(

@@ -476,7 +476,22 @@ class PerfReport {
     ),
   );
 
+  /// This report, listed under [machine] instead.
+  PerfReport onMachine(String machine) => _copy(
+    name: name,
+    machineName: machine,
+    endpoint: '$machine$portLabel',
+    modelAlias: modelAlias,
+    hardware: hardware,
+    serverVersion: serverVersion,
+    serverCommit: serverCommit,
+    tags: tags,
+    notes: notes,
+  );
+
   PerfReport _copy({
+    String? machineName,
+    String? endpoint,
     required String name,
     required String? modelAlias,
     required String? hardware,
@@ -488,8 +503,8 @@ class PerfReport {
     id: id,
     name: name,
     jobName: jobName,
-    machineName: machineName,
-    endpoint: endpoint,
+    machineName: machineName ?? this.machineName,
+    endpoint: endpoint ?? this.endpoint,
     benchCommand: benchCommand,
     modelAlias: modelAlias,
     hardware: hardware,

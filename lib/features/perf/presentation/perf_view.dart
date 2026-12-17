@@ -9,11 +9,13 @@ import '../../../models/perf_report.dart';
 import '../../../core/shell/app_fullscreen.dart';
 import '../../../core/util/reasoning_effort.dart';
 import '../application/perf_controller.dart';
+import '../../saved_benchmarks/application/saved_benchmarks_providers.dart'
+    show perfReportsStreamProvider;
 import '../../saved_benchmarks/presentation/save_run_dialog.dart';
 import '../../settings/application/settings_controller.dart';
 import '../application/sharegpt_dataset.dart';
 import '../domain/bench_runner.dart';
-import '../domain/run_recorder_types.dart';
+import '../domain/run_recorder.dart';
 import '../domain/sharegpt.dart';
 import 'export_run_dialog.dart';
 import 'perf_charts.dart';
@@ -169,6 +171,15 @@ class _PerfViewState extends ConsumerState<PerfView> {
   Widget build(BuildContext context) {
     final run = ref.watch(perfControllerProvider(widget.jobId));
     final report = run.report;
+    // From here, or since: among the unsaved runs, by `zml-lab save`.
+    final saved =
+        run.saved ||
+        report != null &&
+            ref.watch(
+              perfReportsStreamProvider.select(
+                (s) => s.value?.any((r) => r.id == report.id) ?? false,
+              ),
+            );
     final fullscreen =
         ref.watch(appFullscreenProvider) == FullscreenSurface.perf;
     final dataset = ref.watch(shareGptDatasetProvider);
@@ -222,18 +233,18 @@ class _PerfViewState extends ConsumerState<PerfView> {
           if (run.phase != PerfPhase.idle) ...[
             _StatusBar(
               run: run,
-              saved: run.saved,
+              saved: saved,
               exportedTo: _exportedTo,
               copyText: run.phase == PerfPhase.done && report != null
                   ? _controller.copyText
                   : null,
-              onSave:
-                  run.phase == PerfPhase.done && report != null && !run.saved
+              onSave: run.phase == PerfPhase.done && report != null && !saved
                   ? _save
                   : null,
               // Once the recording is written (a moment after the run ends).
               onExport: run.phase == PerfPhase.done && run.runFile != null
-                  ? () => _export(run.runFile!)
+                  // Where it is by now: `zml-lab save` moves it too.
+                  ? () => _export(runRecording(report!.id) ?? run.runFile!)
                   : null,
               onDiscard:
                   run.phase == PerfPhase.done || run.phase == PerfPhase.failed

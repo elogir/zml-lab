@@ -7,9 +7,9 @@ import '../../features/perf/domain/run_recorder.dart';
 import '../../features/saved_benchmarks/application/saved_benchmarks_providers.dart';
 import '../cli_error.dart';
 import '../runs.dart';
-import '../unsaved.dart';
 
-/// `zml-lab save`: adds to the app the runs made without --save, or files.
+/// `zml-lab save`: adds to the saved benchmarks the perf runs that weren't,
+/// or files.
 class SaveCommand extends Command<int> {
   SaveCommand(this._container) {
     argParser.addOption('name', abbr: 'n', help: 'What to call it.');
@@ -26,9 +26,9 @@ class SaveCommand extends Command<int> {
   @override
   String get description =>
       "Add runs to the app's saved benchmarks.\n\n"
-      'Without <run>, the last zml-lab perf run made without --save. Else '
-      'u1 (that one), u2… from zml-lab ls --unsaved, or files: .jsonl.gz '
-      'runs, .json and .zip exports.';
+      "Without <run>, the last perf run not saved, the app's or zml-lab "
+      "perf's. Else u1 (that one), u2… from zml-lab ls --unsaved, or files: "
+      '.jsonl.gz runs, .json and .zip exports.';
 
   @override
   String get summary => "Add a run to the app: the last one, or a file's.";
@@ -49,7 +49,7 @@ class SaveCommand extends Command<int> {
 
     var failed = false;
     for (final file in files) {
-      final unsaved = file.startsWith('${unsavedDir()}/');
+      final unsaved = file.startsWith('${unsavedRunsDir()}/');
       final result = await _import(file, name);
       for (final n in result.imported) {
         stdout.writeln('Saved "$n"');

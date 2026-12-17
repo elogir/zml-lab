@@ -5,11 +5,11 @@ import 'package:args/command_runner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/util/format.dart';
+import '../../features/perf/domain/run_recorder.dart';
 import '../../features/saved_benchmarks/domain/saved_entry.dart';
 import '../runs.dart';
 import '../term/style.dart';
 import '../term/table.dart';
-import '../unsaved.dart';
 
 /// `zml-lab ls`: the saved runs, as the Saved benchmarks tab's table.
 class LsCommand extends Command<int> {
@@ -36,8 +36,8 @@ class LsCommand extends Command<int> {
         abbr: 'u',
         negatable: false,
         help:
-            'The last $unsavedKept zml-lab perf runs made without --save '
-            'instead (zml-lab save adds them).',
+            'The last $unsavedKept perf runs not saved instead, the '
+            "app's and zml-lab perf's (zml-lab save adds them).",
       )
       ..addFlag('json', negatable: false, help: 'For scripts.');
   }

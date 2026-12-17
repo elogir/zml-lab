@@ -16,6 +16,22 @@ bool runFileExists(String runId) => false;
 
 Future<void> deleteRun(String runId) async {}
 
+String unsavedRunsDir() => '';
+
+String unsavedRunPath(String runId) => '';
+
+List<String> unsavedRunFiles() => const [];
+
+List<UnsavedRunFile> listUnsavedRuns() => const [];
+
+Future<void> dropOldUnsavedRuns() async {}
+
+Future<void> deleteUnsavedRun(String runId) async {}
+
+Future<String?> keepUnsavedRun(String runId) async => null;
+
+String? runRecording(String runId) => null;
+
 Future<String?> trashRun(String runId) async => null;
 
 Future<void> restoreTrashedRun(String trashed) async {}
@@ -41,7 +57,8 @@ class RunSpool {
 
   void addChipSample(int tsNs, List<ChipReading> devices) {}
 
-  Future<String?> finish(Map<String, Object?> meta) async => null;
+  Future<String?> finish(Map<String, Object?> meta, {String? out}) async =>
+      null;
 
   Future<void> discard() async {}
 }

@@ -176,7 +176,7 @@ class PerfController extends _$PerfController {
   /// The running run's params, with the model it actually sends.
   PerfParams? _runParams;
 
-  /// Runs saved as reports: their recordings stay when the run is cleared.
+  /// Runs saved as reports: their recordings stay when the run is discarded.
   final _savedRunIds = <String>{};
 
   /// How often zml-smi is sampled (it refreshes every 500 ms by default).
@@ -252,11 +252,6 @@ class PerfController extends _$PerfController {
     String? hardware,
   }) async {
     if (state.phase.isActive) return;
-    // A new run replaces an unsaved one, recording included.
-    final previous = state.report;
-    if (previous != null && !_savedRunIds.contains(previous.id)) {
-      unawaited(deleteRun(previous.id));
-    }
     final seq = ++_runSeq;
     var params = state.params;
     _jobName = jobName;
@@ -441,21 +436,20 @@ class PerfController extends _$PerfController {
     }
   }
 
-  /// Writes the finished run's .jsonl.gz (off the UI isolate)
-  /// and records where it is.
+  /// Writes the finished run's .jsonl.gz (off the UI isolate) among the
+  /// unsaved ones, where it stays if it's never saved: when another run
+  /// replaces it, or the app quits. Records where it is.
   Future<void> _writeRunFile(int seq, PerfReport report) async {
     final spool = _spool;
     _spool = null;
     if (spool == null) return;
     try {
-      final path = await spool.finish(_autoMeta(report));
-      if (seq != _runSeq || state.report?.id != report.id) {
-        // Discarded (or another run started) while it was being written.
-        if (path != null && !_savedRunIds.contains(report.id)) {
-          await deleteRun(report.id);
-        }
-        return;
-      }
+      await dropOldUnsavedRuns();
+      final path = await spool.finish(
+        _autoMeta(report),
+        out: unsavedRunPath(report.id),
+      );
+      if (seq != _runSeq || state.report?.id != report.id) return;
       state = state.copyWith(runFile: path);
     } catch (e) {
       AppLog.write('perf recording failed: $e');
@@ -693,20 +687,26 @@ class PerfController extends _$PerfController {
     final report = state.report;
     if (report == null) return;
     final toSave = report.copyWith(name: name, notes: notes);
+    final recorded = _recorded;
     _savedRunIds.add(report.id);
     await ref.read(perfReportRepositoryProvider).save(toSave);
     if (state.report?.id == report.id) {
       state = state.copyWith(report: toSave, saved: true);
     }
+    // Its recording follows, once written.
+    await recorded;
+    final file = await keepUnsavedRun(report.id);
+    if (state.report?.id == report.id) state = state.copyWith(runFile: file);
   }
 
   /// Clears a finished/failed run back to the idle form. An unsaved run's
-  /// recording goes with it (a saved report keeps its own).
+  /// recording goes with it, for good (a saved report keeps its own).
   void discard() {
     if (state.phase.isActive) return;
     final report = state.report;
     if (report != null && !_savedRunIds.contains(report.id)) {
-      unawaited(deleteRun(report.id));
+      // It may still be being written.
+      unawaited(_recorded.then((_) => deleteUnsavedRun(report.id)));
     }
     state = state.copyWith(
       phase: PerfPhase.idle,

@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zml_lab/core/theme/app_theme.dart';
 import 'package:zml_lab/core/util/snapshot.dart';
 import 'package:zml_lab/core/widgets/widgets.dart';
+import 'package:zml_lab/features/machines/application/machines_providers.dart';
+import 'package:zml_lab/features/perf/domain/run_recorder_types.dart';
 import 'package:zml_lab/features/saved_benchmarks/application/saved_benchmarks_providers.dart';
 import 'package:zml_lab/features/saved_benchmarks/presentation/saved_benchmarks_screen.dart';
 import 'package:zml_lab/features/saved_benchmarks/presentation/saved_table.dart';
@@ -27,6 +29,19 @@ class _Importer extends SavedBrowser {
     this.files.addAll(files);
     return RunImport()..imported.addAll(files);
   }
+}
+
+/// The unsaved runs, without their files.
+class _Unsaved extends UnsavedFiles {
+  _Unsaved(this.files);
+
+  final List<UnsavedRunFile> files;
+
+  @override
+  List<UnsavedRunFile> build() => files;
+
+  @override
+  void refresh() {}
 }
 
 void main() {
@@ -55,6 +70,7 @@ void main() {
     double width = 1400,
     SavedBrowser Function() browser = SavedBrowser.new,
     MemorySettings? settings,
+    List<String> unsaved = const [],
   }) async {
     tester.view.physicalSize = Size(width, 1000);
     tester.view.devicePixelRatio = 1;
@@ -69,6 +85,16 @@ void main() {
             (ref) => Stream.value(chats),
           ),
           savedBrowserProvider.overrideWith(browser),
+          machinesStreamProvider.overrideWith((ref) => Stream.value(const [])),
+          unsavedFilesProvider.overrideWith(
+            () => _Unsaved([
+              for (final name in unsaved)
+                (path: name, modified: DateTime(2026, 10, 5)),
+            ]),
+          ),
+          unsavedReportProvider.overrideWith(
+            (ref, file) async => perfReport(file.path),
+          ),
           settingsRepositoryProvider.overrideWithValue(
             settings ?? MemorySettings(),
           ),
@@ -121,6 +147,80 @@ void main() {
     expect(find.text('chat run'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('the unsaved runs are on their own, to open or save', (
+    tester,
+  ) async {
+    await pump(tester, unsaved: ['forgotten', 'forgotten too']);
+    expect(find.text('forgotten'), findsNothing);
+    await tester.enterText(find.byType(AppSearchField), 'llama');
+    await tester.pumpAndSettle();
+
+    // None of the saved runs, nor what narrowed them.
+    await tester.tap(find.text('Unsaved  2'));
+    await tester.pumpAndSettle();
+    expect(find.text('forgotten'), findsOneWidget);
+    expect(find.text('forgotten too'), findsOneWidget);
+    expect(find.text('local llama'), findsNothing);
+    expect(find.text('2 runs'), findsOneWidget);
+    expect(find.text('Chat'), findsNothing);
+    expect(find.text('Import'), findsNothing);
+    expect(find.text('llama'), findsNothing);
+
+    // Save asks what to call it.
+    await tester.tap(find.text('forgotten'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save report'));
+    await tester.pumpAndSettle();
+    expect(find.text('Save perf report'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Save report'), findsOneWidget);
+    await tester.tap(find.byIcon(AppIcons.close).last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Saved').first);
+    await tester.pumpAndSettle();
+    expect(find.text('forgotten'), findsNothing);
+    expect(find.text('3 runs'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets("an unsaved run's popup fits a narrow window", (tester) async {
+    await pump(tester, width: 520, unsaved: ['forgotten']);
+    await tester.tap(find.text('Unsaved  1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('forgotten'));
+    await tester.pumpAndSettle();
+    expect(find.text('Save report'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Save report')).dy,
+      greaterThan(tester.getBottomLeft(find.text('forgotten').last).dy),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final width in [520.0, 900.0, 1400.0]) {
+    testWidgets('the table of unsaved runs fits at ${width.toInt()}', (
+      tester,
+    ) async {
+      await pump(tester, width: width, unsaved: ['forgotten']);
+      await tester.tap(find.text('Unsaved  1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(AppIcons.table));
+      await tester.pumpAndSettle();
+      final mouse = await tester.createGesture(
+        kind: ui.PointerDeviceKind.mouse,
+      );
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(find.text('forgotten')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(AppIcons.save));
+      await tester.pumpAndSettle();
+      expect(find.text('Save perf report'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final width in [520.0, 900.0, 1400.0]) {
     testWidgets('the table fits at ${width.toInt()} and sorts by a header', (

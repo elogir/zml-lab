@@ -47,7 +47,9 @@ Both apps update themselves.
   show chip metrics from `zml-smi`. Each run is recorded as a
   `.jsonl.gz` file you can export. It's gzipped JSON Lines with every
   chunk's arrival time, so anyone can check the numbers or write one from
-  another benchmarker ([format](docs/perf-run-format.md)).
+  another benchmarker ([format](docs/perf-run-format.md)). The last 20 runs
+  you didn't save are kept too, apart: under Unsaved in Saved benchmarks, and
+  for `zml-lab save`.
 - **Terminal**: a tmux-style multiplexer beside the tools, with tabs, splits
   and web tabs. Each pane is a real PTY running your login shell.
 - **Saved benchmarks**: chat benchmarks and perf reports with search,
@@ -71,7 +73,8 @@ and run `zml-lab`, from there or through a symlink on your `PATH`.
 
 ```sh
 zml-lab perf gpu-box:8000 -c 64 -d 30 --save   # a Perf run, kept in the app
-zml-lab save                                   # the last one, --save forgotten
+zml-lab save                                   # the last one not saved, the app's too
+zml-lab ls --unsaved                           # the others: u1, u2…
 zml-lab ls                                     # the saved runs, numbered
 zml-lab show 1                                 # the newest one's report
 zml-lab edit 1 --name "fp8" --tags tpu,fp8     # its name, tags, notes…

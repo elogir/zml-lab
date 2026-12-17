@@ -1,17 +1,23 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:collection/collection.dart';
 import 'package:file_selector/file_selector.dart' show XFile;
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/logging/app_log.dart';
 import '../../../core/providers/undo_queue.dart';
+import '../../../models/machine.dart';
 import '../../../models/perf_report.dart';
 import '../../../models/run_meta.dart';
 import '../../../models/saved_benchmark.dart';
 import '../../../models/settings.dart' show SavedView;
 import '../../../repositories/perf_report_repository.dart';
 import '../../../repositories/saved_benchmark_repository.dart';
+import '../../machines/application/machines_providers.dart';
 import '../../perf/domain/run_recorder.dart';
 import '../../perf/domain/run_report.dart';
 import '../../settings/application/settings_controller.dart';
@@ -53,10 +59,8 @@ Future<SavedFile> _savedRunFile(SavedEntry entry) async {
     case ChatEntry(:final benchmark):
       return json(benchmark.name, chatBenchmarkToJson(benchmark));
     case PerfEntry(:final report):
-      if (!runFileExists(report.id)) {
-        return json(report.name, perfReportToJson(report));
-      }
-      final file = runFilePath(report.id);
+      final file = runRecording(report.id);
+      if (file == null) return json(report.name, perfReportToJson(report));
       final meta = withRunMetaFields(
         await readRunMeta(file) ?? {},
         perfShownMeta(report),
@@ -77,6 +81,73 @@ List<SavedEntry> savedEntries(Ref ref) => [
     ChatEntry(b),
 ];
 
+/// The unsaved runs' recordings, newest first, looked up every second: the
+/// Perf tab adds to them, and so does `zml-lab perf`.
+@riverpod
+class UnsavedFiles extends _$UnsavedFiles {
+  @override
+  List<UnsavedRunFile> build() {
+    final timer = Timer.periodic(const Duration(seconds: 1), (_) => refresh());
+    ref.onDispose(timer.cancel);
+    return listUnsavedRuns();
+  }
+
+  void refresh() {
+    final now = listUnsavedRuns();
+    if (!const ListEquality<UnsavedRunFile>().equals(now, state)) state = now;
+  }
+}
+
+/// The report of the unsaved run recorded in [file]. Kept, as it's worked out
+/// from everything the run streamed; a file written again is another [file].
+/// Null if it can't be read.
+@Riverpod(keepAlive: true)
+Future<PerfReport?> unsavedReport(Ref ref, UnsavedRunFile file) async {
+  try {
+    return await compute(_reportOf, file);
+  } catch (e) {
+    AppLog.write('unsaved run ${file.path}: $e');
+    return null;
+  }
+}
+
+Future<PerfReport?> _reportOf(UnsavedRunFile file) async {
+  final meta = await readRunMeta(file.path);
+  if (meta == null) return null;
+  return reportFromRun(
+    meta,
+    await readRunRows(file.path),
+    fallbackName: 'run',
+    fallbackDate: file.modified,
+  );
+}
+
+/// The perf runs that weren't saved, newest first, as they're read.
+@riverpod
+List<SavedEntry> unsavedEntries(Ref ref) {
+  final machines = ref.watch(machinesStreamProvider).value ?? const [];
+  return [
+    for (final file in ref.watch(unsavedFilesProvider))
+      if (ref.watch(unsavedReportProvider(file)).value case final report?)
+        PerfEntry(_onMachine(report, machines), unsaved: true),
+  ];
+}
+
+/// [report], listed under the one of [machines] it ran on as the Perf tab
+/// does: its recording only has the address.
+PerfReport _onMachine(PerfReport report, List<Machine> machines) {
+  final machine = machines.firstWhereOrNull((m) => m.isAt(report.machineName));
+  return machine == null ? report : report.onMachine(machine.name);
+}
+
+/// What the Saved benchmarks tab shows, before its filters.
+@riverpod
+List<SavedEntry> browsedEntries(Ref ref) =>
+    switch (ref.watch(savedBrowserProvider.select((b) => b.place))) {
+      SavedPlace.saved => ref.watch(savedEntriesProvider),
+      SavedPlace.unsaved => ref.watch(unsavedEntriesProvider),
+    };
+
 /// The Saved benchmarks tab's filters, sort, view and selection — kept
 /// while you're on other tabs, and the view across launches.
 @Riverpod(keepAlive: true)
@@ -88,6 +159,19 @@ class SavedBrowser extends _$SavedBrowser {
       (_, view) => state = state.copyWith(view: view),
     );
     return SavedBrowse(view: ref.read(settingsControllerProvider).savedView);
+  }
+
+  /// Shows the saved runs or the unsaved ones, unfiltered: the two have
+  /// little in common to filter by, or to pick together.
+  void setPlace(SavedPlace place) {
+    if (place == state.place) return;
+    _anchor = null;
+    state = SavedBrowse(
+      place: place,
+      sortKey: state.sortKey,
+      descending: state.descending,
+      view: state.view,
+    );
   }
 
   void setQuery(String query) => state = state.copyWith(query: query);
@@ -274,6 +358,23 @@ class SavedBrowser extends _$SavedBrowser {
     }
   }
 
+  /// Saves the unsaved run [report] as [name], with [notes].
+  Future<void> saveUnsaved(
+    PerfReport report, {
+    required String name,
+    required String notes,
+  }) async {
+    await ref
+        .read(perfReportRepositoryProvider)
+        .save(report.copyWith(name: name, notes: notes));
+    await keepUnsavedRun(report.id);
+    state = state.copyWith(selected: {...state.selected}..remove(report.id));
+    _lookAtUnsaved();
+  }
+
+  /// Has the unsaved runs shown follow at once what was just done to them.
+  void _lookAtUnsaved() => ref.read(unsavedFilesProvider.notifier).refresh();
+
   /// Deletes [entries] (a perf report's recording with it) and drops them
   /// from the selection. For a few seconds the undo toast can put them all
   /// back: until then a recording is only set aside.
@@ -290,14 +391,15 @@ class SavedBrowser extends _$SavedBrowser {
     final trashed = <String, String>{};
     for (final e in list) {
       switch (e) {
-        case PerfEntry(:final report):
-          await reports.delete(report.id);
+        case PerfEntry(:final report, :final unsaved):
+          if (!unsaved) await reports.delete(report.id);
           final path = await trashRun(report.id);
           if (path != null) trashed[report.id] = path;
         case ChatEntry(:final benchmark):
           await benchmarks.delete(benchmark.id);
       }
     }
+    _lookAtUnsaved();
     undo.offer(
       list.length == 1
           ? 'Deleted ${list.single.name}'
@@ -305,15 +407,16 @@ class SavedBrowser extends _$SavedBrowser {
       restore: () async {
         for (final e in list) {
           switch (e) {
-            case PerfEntry(:final report):
+            case PerfEntry(:final report, :final unsaved):
               if (trashed[report.id] case final path?) {
                 await restoreTrashedRun(path);
               }
-              await reports.save(report);
+              if (!unsaved) await reports.save(report);
             case ChatEntry(:final benchmark):
               await benchmarks.save(benchmark);
           }
         }
+        _lookAtUnsaved();
       },
       finish: trashed.isEmpty
           ? null

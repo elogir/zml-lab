@@ -13,8 +13,8 @@ import 'run_trace.dart';
 
 export 'run_recorder_types.dart';
 
-/// Where finished runs are kept (`<id>.jsonl.gz`), with in-progress
-/// spools under `.spool/`.
+/// Where saved runs are kept (`<id>.jsonl.gz`), with the unsaved ones under
+/// `.unsaved/` and in-progress spools under `.spool/`.
 String runsDir() => debugRunsDir ?? '${appDataDir()}/runs';
 
 /// Tests point [runsDir] at a temporary folder.
@@ -29,17 +29,73 @@ Future<void> deleteRun(String runId) async {
   if (file.existsSync()) await file.delete();
 }
 
+/// Where a finished run's recording is until it's saved: the last
+/// [unsavedKept] can still be, with `zml-lab save`.
+String unsavedRunsDir() => '${runsDir()}/.unsaved';
+
+String unsavedRunPath(String runId) =>
+    '${unsavedRunsDir()}/$runId$runFileExtension';
+
+/// The last [unsavedKept] unsaved runs' recordings, newest first.
+List<String> unsavedRunFiles() =>
+    _allUnsavedRunFiles().take(unsavedKept).toList();
+
+/// [unsavedRunFiles], each with when it was last written.
+List<UnsavedRunFile> listUnsavedRuns() => [
+  for (final path in unsavedRunFiles())
+    if (FileStat.statSync(path) case FileStat(
+      type: FileSystemEntityType.file,
+      :final modified,
+    ))
+      (path: path, modified: modified),
+];
+
+List<String> _allUnsavedRunFiles() {
+  final dir = Directory(unsavedRunsDir());
+  if (!dir.existsSync()) return const [];
+  // Named after their ids, which are when they ran.
+  return [
+    for (final f in dir.listSync())
+      if (f is File && f.path.endsWith(runFileExtension)) f.path,
+  ]..sort((a, b) => b.compareTo(a));
+}
+
+/// Drops the unsaved runs past [unsavedKept]. Called before a run is added
+/// and not after, so one that's then saved hasn't cost the oldest its place.
+Future<void> dropOldUnsavedRuns() async {
+  for (final old in _allUnsavedRunFiles().skip(unsavedKept)) {
+    await _deleteIfThere(old);
+  }
+}
+
+Future<void> deleteUnsavedRun(String runId) =>
+    _deleteIfThere(unsavedRunPath(runId));
+
+/// Moves the unsaved run [runId]'s recording among the saved ones' and
+/// returns where it is: null when it has none (anymore).
+Future<String?> keepUnsavedRun(String runId) async {
+  final file = File(unsavedRunPath(runId));
+  if (file.existsSync()) await file.rename(runFilePath(runId));
+  return runRecording(runId);
+}
+
+/// Run [runId]'s recording, saved or not; null when it has none.
+String? runRecording(String runId) => [
+  runFilePath(runId),
+  unsavedRunPath(runId),
+].firstWhereOrNull((path) => File(path).existsSync());
+
 /// What a recording set aside by [trashRun] is named after.
 const _trashedSuffix = '.deleted';
 
-/// Sets run [runId]'s recording aside — its report was deleted, and that
-/// can still be undone. Returns where it went, for [restoreTrashedRun] or
-/// [purgeTrashedRun]; null when the run has no recording.
+/// Sets run [runId]'s recording aside, saved or not — the run was deleted,
+/// and that can still be undone. Returns where it went, for
+/// [restoreTrashedRun] or [purgeTrashedRun]; null when it has none.
 Future<String?> trashRun(String runId) async {
-  final file = File(runFilePath(runId));
-  if (!file.existsSync()) return null;
-  final trashed = '${file.path}$_trashedSuffix';
-  await file.rename(trashed);
+  final path = runRecording(runId);
+  if (path == null) return null;
+  final trashed = '$path$_trashedSuffix';
+  await File(path).rename(trashed);
   return trashed;
 }
 
@@ -53,9 +109,11 @@ Future<void> restoreTrashedRun(String trashed) async {
 }
 
 /// Removes a recording [trashRun] set aside at [trashed], for good.
-Future<void> purgeTrashedRun(String trashed) async {
+Future<void> purgeTrashedRun(String trashed) => _deleteIfThere(trashed);
+
+Future<void> _deleteIfThere(String path) async {
   try {
-    await File(trashed).delete();
+    await File(path).delete();
   } on PathNotFoundException {
     // Already gone.
   }
@@ -64,11 +122,13 @@ Future<void> purgeTrashedRun(String trashed) async {
 /// Removes every recording set aside and never dealt with: the app quit
 /// while their deletes could still be undone.
 Future<void> purgeTrashedRuns() async {
-  final dir = Directory(runsDir());
-  if (!dir.existsSync()) return;
-  await for (final f in dir.list()) {
-    if (f is File && f.path.endsWith('$runFileExtension$_trashedSuffix')) {
-      await purgeTrashedRun(f.path);
+  for (final path in [runsDir(), unsavedRunsDir()]) {
+    final dir = Directory(path);
+    if (!dir.existsSync()) continue;
+    await for (final f in dir.list()) {
+      if (f is File && f.path.endsWith('$runFileExtension$_trashedSuffix')) {
+        await purgeTrashedRun(f.path);
+      }
     }
   }
 }
@@ -131,23 +191,24 @@ class RunSpool {
   }
 
   /// Writes the run's file with [meta] as its meta line, removes the spool,
-  /// and returns the file's path — or null if the run streamed nothing.
-  Future<String?> finish(Map<String, Object?> meta) async {
+  /// and returns the file's path — or null if the run streamed nothing. It
+  /// goes to [out], by default where saved runs are kept.
+  Future<String?> finish(Map<String, Object?> meta, {String? out}) async {
     await _close();
     final events = File('${_dir.path}/events.csv');
     try {
       if (!events.existsSync() || events.lengthSync() == 0) return null;
-      final out = runFilePath(runId);
+      final path = out ?? runFilePath(runId);
       final csv = events.path;
       final chips = List.of(_chips);
       // Off the UI isolate: a long run's CSV is tens of megabytes.
       final written = await Isolate.run(() {
         final rows = PerfCsvParser().add(File(csv).readAsStringSync());
         if (rows.isEmpty) return false;
-        _writeLines(out, runFileLines(meta, rows, chips));
+        _writeLines(path, runFileLines(meta, rows, chips));
         return true;
       });
-      return written ? out : null;
+      return written ? path : null;
     } finally {
       await discard();
     }

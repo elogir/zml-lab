@@ -5,10 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../features/perf/domain/run_recorder.dart';
 import '../features/perf/domain/run_report.dart';
 import '../features/saved_benchmarks/domain/saved_entry.dart';
+import '../models/run_meta.dart';
 import '../repositories/perf_report_repository.dart';
 import '../repositories/saved_benchmark_repository.dart';
 import 'cli_error.dart';
-import 'unsaved.dart';
 
 /// Every saved run, newest first. A run's number is its place here, from 1:
 /// what `ls` prints and the other commands take.
@@ -120,6 +120,10 @@ SavedEntry _renamed(SavedEntry run, String name) => switch (run) {
   PerfEntry(:final report) => PerfEntry(report.copyWith(name: name)),
   ChatEntry(:final benchmark) => ChatEntry(benchmark.copyWith(name: name)),
 };
+
+/// [runFile]'s meta.json with [name] as the run's.
+Future<Map<String, Object?>> namedMeta(String runFile, String name) async =>
+    withRunMetaFields(await readRunMeta(runFile) ?? const {}, {'label': name});
 
 /// The run recorded in the run file at [path].
 Future<SavedEntry> readRunFile(String path) async {

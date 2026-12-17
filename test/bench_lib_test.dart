@@ -89,20 +89,20 @@ Future<HttpServer> _fakeServer({
 }
 
 /// A ShareGPT file of [n] two-prompt conversations.
-File _dataset(Directory dir, int n) =>
-    File('${dir.path}/sharegpt.json')..writeAsStringSync(
-      jsonEncode([
-        for (var i = 0; i < n; i++)
-          {
-            'id': 'c$i',
-            'conversations': [
-              {'from': 'human', 'value': 'hello $i'},
-              {'from': 'gpt', 'value': 'hi'},
-              {'from': 'human', 'value': 'again'},
-            ],
-          },
-      ]),
-    );
+File _dataset(Directory dir, int n) => File('${dir.path}/sharegpt.json')
+  ..writeAsStringSync(
+    jsonEncode([
+      for (var i = 0; i < n; i++)
+        {
+          'id': 'c$i',
+          'conversations': [
+            {'from': 'human', 'value': 'hello $i'},
+            {'from': 'gpt', 'value': 'hi'},
+            {'from': 'human', 'value': 'again'},
+          ],
+        },
+    ]),
+  );
 
 void main() {
   // Without the library (not copied into native/) these skip.
@@ -112,8 +112,15 @@ void main() {
   if (skip) print('skipping bench_lib tests: $problem');
 
   late Directory tmp;
-  setUp(() => tmp = Directory.systemTemp.createTempSync('bench_lib_test'));
-  tearDown(() => tmp.deleteSync(recursive: true));
+  setUp(() {
+    tmp = Directory.systemTemp.createTempSync('bench_lib_test');
+    // For every test: a run is recorded, and not among the real ones.
+    debugRunsDir = '${tmp.path}/runs';
+  });
+  tearDown(() {
+    debugRunsDir = null;
+    tmp.deleteSync(recursive: true);
+  });
 
   // Real sockets and the library's own threads: run outside the fake-async
   // test zone, with the test binding's HttpClient mock out of the way.
@@ -283,9 +290,6 @@ void main() {
           )
           ..close();
       });
-      debugRunsDir = '${tmp.path}/runs';
-      addTearDown(() => debugRunsDir = null);
-
       // Let the settings load from the (empty) database before editing them.
       container.read(settingsControllerProvider);
       await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -307,7 +311,7 @@ void main() {
           ),
         );
       expect(await perf.preflight(), isNull);
-      await perf
+      Future<void> start() => perf
           .start(
             host: '127.0.0.1',
             port: server.port,
@@ -316,6 +320,7 @@ void main() {
             hardware: '1× RTX 4090, 64 GB',
           )
           .timeout(const Duration(seconds: 30));
+      await start();
 
       var run = container.read(provider);
       expect(run.phase, PerfPhase.done, reason: run.message);
@@ -347,21 +352,18 @@ void main() {
       expect(chip.energyJ, greaterThan(0));
       expect(report.joulesPerToken, greaterThan(0));
 
-      // The recording: written in the background once the run is done.
-      for (var i = 0; i < 100 && run.runFile == null; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-        run = container.read(provider);
-      }
+      // The recording: written in the background once the run is done, among
+      // the unsaved ones.
+      await perf.recorded;
+      run = container.read(provider);
       final file = run.runFile;
-      expect(file, runFilePath(report.id));
+      expect(file, unsavedRunPath(report.id));
       final rows = await readRunRows(file!);
       expect(rows.events, hasLength(report.totalEvents));
       expect(rows.chips, isNotEmpty);
       final meta = (await readRunMeta(file))!;
       expect(meta['run_id'], report.id);
-      expect(meta['target'], {
-        'url': 'http://127.0.0.1:${server.port}/v1/',
-      });
+      expect(meta['target'], {'url': 'http://127.0.0.1:${server.port}/v1/'});
       expect(meta['hardware'], {
         'description': '1× RTX 4090, 64 GB',
         'chips': [
@@ -389,10 +391,30 @@ void main() {
         report.joulesPerToken,
       );
 
-      // Discarding an unsaved run removes its recording.
+      // Another run leaves it there. Saved before its recording is written,
+      // that one's joins the saved runs all the same.
+      perf.setParams(
+        const PerfParams(durationSeconds: 1, concurrency: 4, warmup: false),
+      );
+      await start();
+      final second = container.read(provider).report!;
+      await perf.saveReport('second');
+      run = container.read(provider);
+      expect(run.saved, isTrue);
+      expect(run.runFile, runFilePath(second.id));
+      expect(File(run.runFile!).existsSync(), isTrue);
+      expect(unsavedRunFiles(), [file]);
+
+      // Discarding a run removes its recording, a saved one's aside.
       perf.discard();
+      await start();
+      final third = container.read(provider).report!;
+      perf.discard();
+      await perf.recorded;
       await Future<void>.delayed(const Duration(milliseconds: 200));
-      expect(File(file).existsSync(), isFalse);
+      expect(runRecording(third.id), isNull);
+      expect(unsavedRunFiles(), [file]);
+      expect(runRecording(second.id), runFilePath(second.id));
     });
   }, skip: skip);
 
@@ -481,6 +503,7 @@ void main() {
           )
           .timeout(const Duration(seconds: 30));
 
+      await perf.recorded;
       final run = container.read(provider);
       expect(run.phase, PerfPhase.done, reason: run.message);
       // The steps showed in the status line, in order.
