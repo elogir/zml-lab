@@ -62,21 +62,19 @@ class _EditRunDialogState extends State<_EditRunDialog> {
     return AppDialogFrame(
       icon: AppIcons.edit,
       title: 'Edit details',
-      maxWidth: 560,
+      maxWidth: RunMetaForm.dialogWidth,
       body: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          RunMetaForm(
-            fields: _fields,
-            modelHint: widget.sentModel.isEmpty
-                ? null
-                : 'Sent as ${widget.sentModel}; clear the field to show that.',
-          ),
-          if (_error != null)
+          Flexible(child: RunMetaForm(fields: _fields)),
+          if (_error != null) ...[
+            const SizedBox(height: AppSpacing.md),
             Text(
               _error!,
               style: context.text.small.copyWith(color: c.statusFailed),
             ),
+          ],
         ],
       ),
       actions: [

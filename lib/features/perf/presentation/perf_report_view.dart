@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../models/perf_report.dart';
+import '../../saved_benchmarks/presentation/run_notes.dart';
 import 'perf_charts.dart';
 
 /// Trims trailing zeros off a 2-decimal stat ("148.87", "397.5", "14").
@@ -12,13 +13,16 @@ String formatStat(double v) {
   return s;
 }
 
-/// The full report of a finished perf run: headline throughput, the chips
-/// zml-smi reported, the statistics table, distribution charts, and the
+/// The full report of a finished perf run: headline throughput, its notes, the
+/// chips zml-smi reported, the statistics table, distribution charts, and the
 /// exact command lines (benchmarker + server) the numbers came from.
 class PerfReportView extends StatelessWidget {
-  const PerfReportView({super.key, required this.report});
+  const PerfReportView({super.key, required this.report, this.picture = false});
 
   final PerfReport report;
+
+  /// For a picture: everything shown, nothing to click.
+  final bool picture;
 
   /// Below this the two histograms stack.
   static const _sideBySideWidth = 560.0;
@@ -50,6 +54,10 @@ class PerfReportView extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
           ],
           _Headline(report: r),
+          if (r.notes.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.lg),
+            RunNotes(r.notes, picture: picture),
+          ],
           if (r.chips.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.lg),
             _ChipsTable(chips: r.chips),

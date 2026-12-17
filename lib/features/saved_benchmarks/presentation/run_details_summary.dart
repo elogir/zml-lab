@@ -3,8 +3,9 @@ import 'package:flutter/widgets.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../models/run_meta.dart';
 
-/// Under a saved run's title: what it ran on, the details typed for it (server
-/// version and commit, tags), then its notes. Nothing when there are none.
+/// Under a saved run's title: what it ran on and the details typed for it
+/// (server version and commit, tags). Nothing when there are none. Its notes
+/// are with its numbers (`RunNotes`).
 class RunDetailsSummary extends StatelessWidget {
   const RunDetailsSummary({super.key, required this.details, this.hardware});
 
@@ -27,29 +28,13 @@ class RunDetailsSummary extends StatelessWidget {
       if (server.isNotEmpty) server,
       if (d.tags.isNotEmpty) d.tags.map((t) => '#$t').join(' '),
     ].join('  ·  ');
-    if (line.isEmpty && d.notes.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (line.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            line,
-            style: context.text.monoSmall.copyWith(color: c.textMuted),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
-        if (d.notes.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            d.notes,
-            style: context.text.small.copyWith(color: c.textSecondary),
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
-      ],
+    if (line.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Text(
+        line,
+        style: context.text.monoSmall.copyWith(color: c.textMuted),
+      ),
     );
   }
 }

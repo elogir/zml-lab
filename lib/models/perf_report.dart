@@ -464,7 +464,7 @@ class PerfReport {
     notes: d.notes,
   );
 
-  PerfReport copyWith({String? name}) => withDetails(
+  PerfReport copyWith({String? name, String? notes}) => withDetails(
     RunDetails(
       label: name ?? this.name,
       model: displayModel,
@@ -472,7 +472,7 @@ class PerfReport {
       serverVersion: serverVersion ?? '',
       serverCommit: serverCommit ?? '',
       tags: tags,
-      notes: notes,
+      notes: notes ?? this.notes,
     ),
   );
 

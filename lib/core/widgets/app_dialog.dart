@@ -36,7 +36,8 @@ Future<T?> showAppDialog<T>(BuildContext context, WidgetBuilder builder) {
 }
 
 /// The panel a dialog sits in: an icon + title row with a close button, the
-/// [body], and right-aligned [actions].
+/// [body], and right-aligned [actions]. It's as tall as it needs to be, up to
+/// the window: a [body] with a [Flexible] in it gives way there.
 class AppDialogFrame extends StatelessWidget {
   const AppDialogFrame({
     super.key,
@@ -82,7 +83,7 @@ class AppDialogFrame extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                body,
+                Flexible(child: body),
                 const SizedBox(height: AppSpacing.xl),
                 Row(
                   children: [

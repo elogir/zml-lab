@@ -115,18 +115,21 @@ class _ExportRunDialogState extends State<ExportRunDialog> {
     return AppDialogFrame(
       icon: AppIcons.download,
       title: 'Export run',
-      maxWidth: 560,
+      maxWidth: RunMetaForm.dialogWidth,
       body: _meta == null && _error == null
           ? const SizedBox(height: 120)
           : Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                RunMetaForm(fields: _fields),
-                if (_error != null)
+                Flexible(child: RunMetaForm(fields: _fields)),
+                if (_error != null) ...[
+                  const SizedBox(height: AppSpacing.md),
                   Text(
                     _error!,
                     style: context.text.small.copyWith(color: c.statusFailed),
                   ),
+                ],
               ],
             ),
       actions: [

@@ -688,11 +688,11 @@ class PerfController extends _$PerfController {
     return report == null ? '' : perfReportTable(report);
   }
 
-  /// Saves the finished run's report under [name].
-  Future<void> saveReport(String name) async {
+  /// Saves the finished run's report under [name], with [notes].
+  Future<void> saveReport(String name, {String notes = ''}) async {
     final report = state.report;
     if (report == null) return;
-    final toSave = report.copyWith(name: name);
+    final toSave = report.copyWith(name: name, notes: notes);
     _savedRunIds.add(report.id);
     await ref.read(perfReportRepositoryProvider).save(toSave);
     if (state.report?.id == report.id) {

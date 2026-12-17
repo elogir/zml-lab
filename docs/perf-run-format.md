@@ -404,7 +404,8 @@ The agent skills here are in the open Agent Skills format. Codex reads them from
 - **Export run** opens a dialog with `meta.json` prefilled and writes the
   final `.jsonl.gz` where you choose.
   - The fields are the same: hardware comes from the target machine or
-    zml-smi, and name and model are as ZML-Lab shows them. All are editable.
+    zml-smi, and name, model and notes are as ZML-Lab shows them. All are
+    editable.
   - Uploading to the website comes later.
 - **Import** (Saved) takes `.jsonl.gz` files, picked or dropped on the tab,
   ZML-Lab's own or any benchmarker's, and rebuilds each run's report from its

@@ -16,6 +16,7 @@ import '../features/perf/presentation/perf_report_view.dart';
 import '../features/saved_benchmarks/domain/saved_entry.dart';
 import '../features/saved_benchmarks/presentation/compare_view.dart';
 import '../features/saved_benchmarks/presentation/run_details_summary.dart';
+import '../features/saved_benchmarks/presentation/run_notes.dart';
 import '../models/run_meta.dart';
 import 'cli_error.dart';
 
@@ -118,7 +119,9 @@ class _RunPicture extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.lg),
         ...switch (e) {
-          PerfEntry(:final report) => [PerfReportView(report: report)],
+          PerfEntry(:final report) => [
+            PerfReportView(report: report, picture: true),
+          ],
           ChatEntry(:final benchmark) => [
             AppPanel(
               color: context.colors.surfaceMuted,
@@ -144,6 +147,10 @@ class _RunPicture extends StatelessWidget {
                 ],
               ),
             ),
+            if (benchmark.notes.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.lg),
+              RunNotes(benchmark.notes, picture: true),
+            ],
             if (benchmark.samples.length >= 2) ...[
               const SizedBox(height: AppSpacing.lg),
               BenchmarkCharts(samples: benchmark.samples, scrolls: false),

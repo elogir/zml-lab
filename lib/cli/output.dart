@@ -15,6 +15,7 @@ import '../features/perf/presentation/perf_report_view.dart' show formatStat;
 import '../features/saved_benchmarks/domain/saved_entry.dart';
 import '../features/saved_benchmarks/domain/saved_files.dart';
 import '../models/perf_report.dart';
+import '../models/run_meta.dart';
 import '../models/saved_benchmark.dart';
 import 'cli_error.dart';
 import 'picture.dart';
@@ -181,13 +182,23 @@ List<String> _title(
   ];
 }
 
-List<String> _perfText(PerfEntry e, PerfReport r, int? width, TermStyle s) {
-  final p = r.params;
-  final d = r.details;
+/// What was typed for a run: what it ran on, its server and tags, then its
+/// notes, whole.
+List<String> _details(String? hardware, RunDetails d, TermStyle s) {
   final server = [
     if (d.serverVersion.isNotEmpty) d.serverVersion,
     if (d.serverCommit.isNotEmpty) '@ ${d.serverCommit}',
   ].join(' ');
+  final line = [
+    ?hardware,
+    if (server.isNotEmpty) server,
+    ...d.tags.map((t) => '#$t'),
+  ].join(' · ');
+  return [if (line.isNotEmpty) s.dim(line), if (d.notes.isNotEmpty) d.notes];
+}
+
+List<String> _perfText(PerfEntry e, PerfReport r, int? width, TermStyle s) {
+  final p = r.params;
   final chartWidth = math.min(width ?? 0, _widestChart);
   return [
     ..._title(e, r.endpoint, [
@@ -197,14 +208,7 @@ List<String> _perfText(PerfEntry e, PerfReport r, int? width, TermStyle s) {
       if (p.ignoreEos) 'ignore EOS',
       if (p.reasoningEffort.isNotEmpty) 'reasoning ${p.reasoningEffort}',
     ], s),
-    s.dim(
-      [
-        e.hardwareLabel,
-        if (server.isNotEmpty) server,
-        ...d.tags.map((t) => '#$t'),
-      ].join(' · '),
-    ),
-    if (d.notes.isNotEmpty) d.notes,
+    ..._details(e.hardwareLabel, r.details, s),
     '',
     [
       '${s.headline(r.tokensPerSecond.toStringAsFixed(1))} tok/s',
@@ -309,6 +313,7 @@ List<String> _chatText(ChatEntry e, SavedBenchmark b, int? width, TermStyle s) {
       if (b.ignoreEos) 'ignore EOS',
       if (b.reasoningEffort.isNotEmpty) 'reasoning ${b.reasoningEffort}',
     ], s),
+    ..._details(e.hardware, b.details, s),
     '${s.green('>')} '
         '${prompt.length > room ? '${prompt.substring(0, room - 1)}…' : prompt}',
     '',

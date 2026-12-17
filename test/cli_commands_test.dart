@@ -450,6 +450,18 @@ void main() {
     expect(runText(runs[0])[0], 'chat run');
   });
 
+  test('a report has its notes whole, a chat run\'s too', () {
+    const notes = 'vllm serve \\\n  --port 8000 \\\n  --model m';
+    const details = RunDetails(label: 'run', hardware: 'GB300', notes: notes);
+    final chat = chatBenchmark('run').withDetails(details);
+    for (final entry in [
+      PerfEntry(perfReport('run').withDetails(details)),
+      ChatEntry(chat),
+    ]) {
+      expect(runText(entry), containsAllInOrder(['GB300', notes]));
+    }
+  });
+
   test('a run as it goes', () {
     const params = PerfParams(durationSeconds: 30);
     expect(

@@ -9,6 +9,7 @@ import '../../../models/perf_report.dart';
 import '../../../core/shell/app_fullscreen.dart';
 import '../../../core/util/reasoning_effort.dart';
 import '../application/perf_controller.dart';
+import '../../saved_benchmarks/presentation/save_run_dialog.dart';
 import '../../settings/application/settings_controller.dart';
 import '../application/sharegpt_dataset.dart';
 import '../domain/bench_runner.dart';
@@ -17,7 +18,6 @@ import '../domain/sharegpt.dart';
 import 'export_run_dialog.dart';
 import 'perf_charts.dart';
 import 'perf_report_view.dart';
-import 'save_perf_report_dialog.dart';
 import 'sharegpt_download_card.dart';
 
 /// The Benchmark tab's Perf tool: configure and run the load benchmark
@@ -145,6 +145,19 @@ class _PerfViewState extends ConsumerState<PerfView> {
         .setPerfDatasetPath('$dir/${ShareGpt.fileName}');
   }
 
+  Future<void> _save() async {
+    final description = widget.jobDescription.trim();
+    final saved = await showSaveRunDialog(
+      context,
+      title: 'Save perf report',
+      defaultName: description.isEmpty
+          ? widget.jobName
+          : '${widget.jobName} · $description',
+    );
+    if (saved == null || !mounted) return;
+    await _controller.saveReport(saved.name, notes: saved.notes);
+  }
+
   Future<void> _export(String runFile) async {
     final dest = await showExportRunDialog(context, runFile: runFile);
     if (dest == null) return;
@@ -216,13 +229,7 @@ class _PerfViewState extends ConsumerState<PerfView> {
                   : null,
               onSave:
                   run.phase == PerfPhase.done && report != null && !run.saved
-                  ? () => showSavePerfReportDialog(
-                      context,
-                      jobId: widget.jobId,
-                      defaultName: widget.jobDescription.trim().isEmpty
-                          ? widget.jobName
-                          : '${widget.jobName} · ${widget.jobDescription.trim()}',
-                    )
+                  ? _save
                   : null,
               // Once the recording is written (a moment after the run ends).
               onExport: run.phase == PerfPhase.done && run.runFile != null

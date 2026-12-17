@@ -70,6 +70,8 @@ class AppTypography {
       double height = 1.45,
     }) => TextStyle(
       fontFamily: monoFamily,
+      // Its ligatures would join the `--` of a command's options into a dash.
+      fontFeatures: const [FontFeature.disable('calt')],
       fontSize: size,
       fontWeight: weight,
       color: color,

@@ -66,9 +66,13 @@ class FieldLabel extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Row(
         children: [
-          Text(
-            label,
-            style: context.text.body.copyWith(fontWeight: FontWeight.w600),
+          Flexible(
+            child: Text(
+              label,
+              style: context.text.body.copyWith(fontWeight: FontWeight.w600),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
           if (hint != null) ...[
             const SizedBox(width: 6),

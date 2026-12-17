@@ -76,7 +76,6 @@ void main() {
         [for (var i = 0; i < 7; i++) text(i)],
         ['run', sent, '1× RTX 4090', '', '', 'llmd', ''],
       );
-      expect(find.textContaining('Sent as $sent'), findsOneWidget);
       await tester.enterText(field(0), ' llmd fp8 ');
       await tester.enterText(field(1), 'Llama 3.1 8B');
       await tester.enterText(field(3), '0.11.0');

@@ -8,13 +8,13 @@ import '../../../models/run_meta.dart';
 /// share, with the website's labels and order, so a run reads the same
 /// wherever it's edited.
 class RunMetaForm extends StatelessWidget {
-  const RunMetaForm({super.key, required this.fields, this.modelHint});
+  const RunMetaForm({super.key, required this.fields});
 
   /// One controller per [runMetaFields] path (see [controllers]).
   final Map<String, TextEditingController> fields;
 
-  /// A line under Model, e.g. what the requests sent.
-  final String? modelHint;
+  /// How wide the dialogs with a [NotesField] are: commands are long.
+  static const dialogWidth = 760.0;
 
   /// Controllers for [runMetaFields], prefilled from [meta].
   static Map<String, TextEditingController> controllers(
@@ -35,8 +35,6 @@ class RunMetaForm extends StatelessWidget {
       String path, {
       String? placeholder,
       bool mono = false,
-      int lines = 1,
-      String? hint,
     }) => Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Column(
@@ -47,52 +45,69 @@ class RunMetaForm extends StatelessWidget {
             controller: fields[path],
             mono: mono,
             placeholder: placeholder,
-            minLines: lines,
-            maxLines: lines,
           ),
-          if (hint != null) ...[
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              hint,
-              style: context.text.smallMuted,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
         ],
       ),
     );
-    Widget pair(Widget a, Widget b) => Row(
+    Widget row(List<(int, Widget)> fields) => Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(child: a),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(child: b),
+        for (final (i, (flex, field)) in fields.indexed) ...[
+          if (i > 0) const SizedBox(width: AppSpacing.md),
+          Expanded(flex: flex, child: field),
+        ],
       ],
     );
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        field('Name', 'label', placeholder: 'how it reads in charts'),
-        field('Model', 'model.name', mono: true, hint: modelHint),
-        // Prefilled from the target machine, or what zml-smi saw.
-        field(
-          'Hardware',
-          'hardware.description',
-          placeholder: '1× RTX 4090, 64 GB',
-        ),
-        pair(
-          field('Server version', 'server.version', mono: true),
-          field(
-            'Server commit',
-            'server.commit',
-            mono: true,
-            placeholder: 'a1b2c3d',
+        row([
+          (1, field('Name', 'label', placeholder: 'how it reads in charts')),
+          (1, field('Model', 'model.name', mono: true)),
+        ]),
+        row([
+          // Prefilled from the target machine, or what zml-smi saw.
+          (
+            2,
+            field(
+              'Hardware',
+              'hardware.description',
+              placeholder: '1× RTX 4090, 64 GB',
+            ),
           ),
-        ),
+          (1, field('Server version', 'server.version', mono: true)),
+          (
+            1,
+            field(
+              'Server commit',
+              'server.commit',
+              mono: true,
+              placeholder: 'a1b2c3d',
+            ),
+          ),
+        ]),
         field('Tags', 'tags', placeholder: 'comma-separated'),
-        field('Notes', 'notes', lines: 3),
+        const FieldLabel('Notes'),
+        Flexible(child: NotesField(controller: fields['notes']!)),
       ],
     );
   }
+}
+
+/// Where a run's notes are typed, or its server's launch command pasted: it
+/// grows with them as far as its dialog can, then scrolls.
+class NotesField extends StatelessWidget {
+  const NotesField({super.key, required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) => AppTextField(
+    controller: controller,
+    mono: true,
+    placeholder: "the server's launch command, say",
+    minLines: 8,
+    maxLines: 30,
+  );
 }

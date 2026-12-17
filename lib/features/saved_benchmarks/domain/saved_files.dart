@@ -28,11 +28,12 @@ const savedFileVersion = 1;
 /// One exported file: its name and its bytes.
 typedef SavedFile = ({String name, List<int> bytes});
 
-/// The name and model as ZML-Lab shows them, which go over a perf run
-/// file's (a fresh file still has its automatic label).
+/// The name, model and notes as ZML-Lab shows them, which go over a perf run
+/// file's (a fresh file still has its automatic label, and no notes).
 Map<String, String> perfShownMeta(PerfReport r) => {
   'label': r.name,
   'model.name': r.displayModel,
+  if (r.notes.isNotEmpty) 'notes': r.notes,
 };
 
 /// A file name for [label] ending in [extension]: word characters, dots

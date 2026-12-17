@@ -10,7 +10,9 @@ import '../../../core/util/reasoning_effort.dart';
 import '../../../core/util/snapshot.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../models/benchmark.dart';
-import '../../saved_benchmarks/presentation/save_benchmark_dialog.dart';
+import '../../../models/saved_benchmark.dart';
+import '../../../repositories/saved_benchmark_repository.dart';
+import '../../saved_benchmarks/presentation/save_run_dialog.dart';
 import '../../settings/application/settings_controller.dart';
 import '../application/benchmark_controller.dart';
 import '../domain/result_template.dart';
@@ -154,19 +156,43 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
     await _controller.start(endpoint: target);
   }
 
-  void _saveBenchmark() {
+  Future<void> _saveBenchmark() async {
     final run = ref.read(benchmarkControllerProvider(widget.jobId));
     final desc = widget.jobDescription.trim();
     final defaultName = desc.isEmpty
         ? widget.jobName
         : '${widget.jobName} · $desc';
-    showSaveBenchmarkDialog(
+    final saved = await showSaveRunDialog(
       context,
-      run: run,
-      endpoint: widget.endpoint,
-      machineName: widget.machineName,
+      title: 'Save benchmark',
       defaultName: defaultName,
     );
+    if (saved == null || !mounted) return;
+    await ref
+        .read(savedBenchmarkRepositoryProvider)
+        .save(
+          SavedBenchmark(
+            id: 'b-${DateTime.now().microsecondsSinceEpoch}',
+            name: saved.name,
+            notes: saved.notes,
+            endpoint: widget.endpoint,
+            machineName: widget.machineName,
+            prompt: run.prompt,
+            model: run.sentModel,
+            maxTokens: run.maxTokens,
+            temperature: run.temperature,
+            ignoreEos: run.ignoreEos,
+            reasoningEffort: run.reasoningEffort,
+            batchSize: run.requests.length,
+            aggregateTokensPerSecond: run.aggregateTokensPerSecond,
+            completed: run.completed,
+            medianTtftMs: run.medianTtftMs,
+            elapsedMs: run.elapsed.inMilliseconds,
+            createdAt: DateTime.now(),
+            requests: run.requests,
+            samples: run.samples,
+          ),
+        );
   }
 
   Future<void> _editPrompt() async {

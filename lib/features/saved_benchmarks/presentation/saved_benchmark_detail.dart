@@ -22,6 +22,7 @@ import '../domain/saved_entry.dart';
 import 'edit_run_dialog.dart';
 import 'export_runs_button.dart';
 import 'run_details_summary.dart';
+import 'run_notes.dart';
 
 /// Opens a saved benchmark: its headline stats, the prompt, and every saved
 /// response.
@@ -229,6 +230,10 @@ class _DetailViewState extends ConsumerState<_DetailView> {
                                 BenchmarkResult.fromSaved(b),
                               ),
                             ),
+                            if (b.notes.isNotEmpty) ...[
+                              const SizedBox(height: AppSpacing.lg),
+                              RunNotes(b.notes),
+                            ],
                             const SizedBox(height: AppSpacing.lg),
                             _Prompt(b.prompt),
                             const SizedBox(height: AppSpacing.lg),
