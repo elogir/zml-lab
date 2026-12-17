@@ -67,6 +67,7 @@ When you add a native capability, add it to BOTH the impl and the stub so web ke
 - The app and a command can have the database open at once: hence `busy_timeout`, and `AppDatabase.watchOtherProcesses`, without which the app wouldn't see what a command saved.
 - Commands never write settings (`ReadOnlySettingsRepository`), and a run's parameters start from `PerfParams()`'s defaults, not the Perf tab's form.
 - Reports go to stdout, everything else to stderr.
+- `analyze` (`features/perf/domain/run_analysis.dart`) accounts for every slot's time, so its shares add up to 1, and states only what was measured: causes and fixes are the reader's. `test/run_analysis_test.dart` checks it against simulated servers; a new kind of trouble gets one there.
 
 To try one: build, then `ln -s "$PWD/build/macos/Build/Products/Release/ZML-Lab.app/Contents/MacOS/ZML-Lab" <dir>/zml-lab`. With `HOME` set to an empty folder it leaves the real database alone.
 

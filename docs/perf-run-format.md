@@ -373,7 +373,10 @@ GROUP BY p.i ORDER BY p.i;
 
 ## Analyzing runs with an agent
 
-`.agents/skills/analyze-zmlrun/` is an agent skill in the open Agent Skills format. Codex reads it from `.agents/skills`, and Claude Code reads it through the `.claude/skills/analyze-zmlrun` symlink. Hand an agent a run (or two) and the server's launch command. It reports what the run shows and proposes server-side changes to try. Its `scripts/zmlrun.py` (`report`, `compare`, `sql`) also works on its own, through `uv`.
+The agent skills here are in the open Agent Skills format. Codex reads them from `.agents/skills`, and Claude Code through the symlinks in `.claude/skills`.
+
+- `improve-serving` works with the `zml-lab` command. Give an agent a server and its code: it benchmarks the server, finds what costs it the most, changes it and measures again. With only a run file, it says what held the server back and what to try.
+- `analyze-zmlrun` reads run files without ZML-Lab. Its `scripts/zmlrun.py` (`report`, `compare`, `sql`) also works on its own, through `uv`.
 
 ## In ZML-Lab
 

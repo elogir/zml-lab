@@ -61,9 +61,19 @@ zml-lab ls                                     # the saved runs, numbered
 zml-lab show 1                                 # the newest one's report
 zml-lab edit 1 --name "fp8" --tags tpu,fp8     # its name, tags, notes…
 zml-lab rm 3                                   # asks first
+zml-lab export 1 -o run.jsonl.gz               # a saved run's file back
+zml-lab export 1 2 3 -o runs.zip               # or several
+zml-lab save runs.zip                          # into the app, on another machine
 zml-lab compare 2 1                            # side by side, against the first
 zml-lab compare a.jsonl.gz b.jsonl.gz --png compare.png   # run files too
+zml-lab analyze 1                              # what slowed it, and the cost
+zml-lab analyze 1 --at 95.7                    # that moment, up close
+zml-lab analyze 2 1                            # what changed between two runs
 ```
+
+`analyze` says in text what the graphs show: where the run's time went, its
+dips and what went on during each, what prefills cost the requests decoding,
+and tokens held up by the network rather than the server.
 
 Terminals with kitty graphics (Ghostty, kitty, WezTerm, ZML-Lab's own) show
 the report as the app draws it; others get text. For scripts there's `--json`

@@ -148,7 +148,8 @@ AppColors _colors(ArgResults args, ProviderContainer container) {
   };
 }
 
-/// [entry]'s report as text, at most [width] wide.
+/// [entry]'s report as text, at most [width] wide; without one, as when it's
+/// not for a terminal, without the charts.
 List<String> runText(
   SavedEntry entry, {
   int? width,
@@ -187,7 +188,7 @@ List<String> _perfText(PerfEntry e, PerfReport r, int? width, TermStyle s) {
     if (d.serverVersion.isNotEmpty) d.serverVersion,
     if (d.serverCommit.isNotEmpty) '@ ${d.serverCommit}',
   ].join(' ');
-  final chartWidth = math.min(width ?? 100, _widestChart);
+  final chartWidth = math.min(width ?? 0, _widestChart);
   return [
     ..._title(e, r.endpoint, [
       '${p.sequenceType} prompts',
@@ -242,7 +243,7 @@ List<String> _perfText(PerfEntry e, PerfReport r, int? width, TermStyle s) {
       style: s,
     ),
     if (r.chips.isNotEmpty) ...['', ..._chips(r.chips, s)],
-    if (r.series.length >= 2) ...[
+    if (width != null && r.series.length >= 2) ...[
       '',
       '${s.bold('Throughput')} ${s.dim('tok/s')}',
       ...termChart(
@@ -344,12 +345,12 @@ List<String> _chatText(ChatEntry e, SavedBenchmark b, int? width, TermStyle s) {
         style: s,
       ),
     ],
-    if (b.samples.length >= 2) ...[
+    if (width != null && b.samples.length >= 2) ...[
       '',
       '${s.bold('Aggregate throughput')} ${s.dim('tok/s')}',
       ...termChart(
         [for (final t in b.samples) (t.elapsedMs / 1000, t.tps)],
-        width: math.min(width ?? 100, _widestChart),
+        width: math.min(width, _widestChart),
         xLabel: secondsLabel,
         style: s,
         paint: s.green,

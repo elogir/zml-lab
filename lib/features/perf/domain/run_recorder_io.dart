@@ -8,6 +8,7 @@ import 'package:collection/collection.dart';
 
 import 'csv_events.dart';
 import 'run_recorder_types.dart';
+import 'run_trace.dart';
 
 export 'run_recorder_types.dart';
 
@@ -415,6 +416,21 @@ Future<RunRows> readRunRows(String runFile) => Isolate.run(() {
   mergeSort(chips, compare: (a, b) => a.$1.compareTo(b.$1));
   return RunRows(events: events, chips: chips);
 });
+
+/// [runFile], request by request, for an analysis.
+Future<RunTrace> readRunTrace(String runFile) async {
+  final meta = await readRunMeta(runFile);
+  if (meta == null) throw _notARunFile;
+  return Isolate.run(
+    () => RunTrace.fromLines(
+      meta,
+      _readLines(runFile)
+          .skip(1)
+          .where((l) => l.trim().isNotEmpty)
+          .map((l) => (jsonDecode(l) as Map).cast<String, Object?>()),
+    ),
+  );
+}
 
 /// Keeps [file] as run [runId]'s recording (an imported run), copied to its
 /// place among the runs.

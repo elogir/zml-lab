@@ -1,5 +1,6 @@
 import 'csv_events.dart';
 import 'run_recorder_types.dart';
+import 'run_trace.dart';
 
 export 'run_recorder_types.dart';
 
@@ -73,6 +74,9 @@ Future<void> rewriteRunMeta(String runFile, Map<String, Object?> meta) async =>
 Future<Map<String, Object?>?> readRunMeta(String runFile) async => null;
 
 Future<RunRows> readRunRows(String runFile) async =>
+    throw UnsupportedError('run files are read by the desktop app');
+
+Future<RunTrace> readRunTrace(String runFile) async =>
     throw UnsupportedError('run files are read by the desktop app');
 
 Future<void> keepRunFile(String file, String runId) async =>

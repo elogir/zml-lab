@@ -9,9 +9,11 @@ import '../core/database/database_provider.dart';
 import '../features/settings/application/settings_controller.dart';
 import '../repositories/settings_repository.dart';
 import 'cli_error.dart';
+import 'commands/analyze.dart';
 import 'commands/compare.dart';
 import 'commands/completions.dart';
 import 'commands/edit.dart';
+import 'commands/export.dart';
 import 'commands/ls.dart';
 import 'commands/perf.dart';
 import 'commands/rm.dart';
@@ -72,7 +74,9 @@ Future<int> runCommand(List<String> args) async {
         ..addCommand(LsCommand(container))
         ..addCommand(ShowCommand(container))
         ..addCommand(CompareCommand(container))
+        ..addCommand(AnalyzeCommand(container))
         ..addCommand(SaveCommand(container))
+        ..addCommand(ExportCommand(container))
         ..addCommand(EditCommand(container))
         ..addCommand(RmCommand(container))
         ..addCommand(CompletionsCommand())

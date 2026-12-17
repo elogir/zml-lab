@@ -102,8 +102,10 @@ Future<List<Completion>> complete(
       given.isEmpty
           ? [...await runs(), ..._paths(typed, _isRunFile)]
           : const <Completion>[],
-    'compare' || 'edit' => [...await runs(), ..._paths(typed, _isRunFile)],
-    'rm' => await runs(),
+    'compare' ||
+    'edit' ||
+    'analyze' => [...await runs(), ..._paths(typed, _isRunFile)],
+    'rm' || 'export' => await runs(),
     'save' => [
       ...await _unsaved(sources),
       ..._paths(

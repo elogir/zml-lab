@@ -4,9 +4,11 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zml_lab/cli/commands/analyze.dart';
 import 'package:zml_lab/cli/commands/compare.dart';
 import 'package:zml_lab/cli/commands/completions.dart';
 import 'package:zml_lab/cli/commands/edit.dart';
+import 'package:zml_lab/cli/commands/export.dart';
 import 'package:zml_lab/cli/commands/ls.dart';
 import 'package:zml_lab/cli/commands/perf.dart';
 import 'package:zml_lab/cli/commands/rm.dart';
@@ -56,6 +58,8 @@ void main() {
       ..addCommand(SaveCommand(container))
       ..addCommand(EditCommand(container))
       ..addCommand(RmCommand(container))
+      ..addCommand(ExportCommand(container))
+      ..addCommand(AnalyzeCommand(container))
       ..addCommand(CompletionsCommand())
       ..addCommand(CompleteCommand(container));
     final found = await complete(
@@ -82,7 +86,7 @@ void main() {
       await tab(''),
       unorderedEquals([
         'perf', 'ls', 'show', 'compare', 'save', 'edit', 'rm', 'completions', //
-        'help',
+        'export', 'analyze', 'help',
       ]),
     );
     expect(await tab('help sh'), contains('show'));
@@ -108,6 +112,8 @@ void main() {
   test('runs: by name, or number when that\'s not enough', () async {
     const runs = ['llmd fp8', '2', '3', 'u1'];
     expect(await tab('rm '), runs);
+    expect(await tab('export '), runs);
+    expect(await tab('export 2 -o '), contains('more/'));
     expect(await tab('show '), [...runs, 'a.jsonl.gz', 'more/']);
     // One to show, more to compare; none twice.
     expect(await tab('show 2 '), isEmpty);

@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zml_lab/cli/cli_error.dart';
 import 'package:zml_lab/cli/commands/compare.dart';
 import 'package:zml_lab/cli/commands/edit.dart';
+import 'package:zml_lab/cli/commands/export.dart';
 import 'package:zml_lab/cli/commands/ls.dart';
 import 'package:zml_lab/cli/commands/perf.dart';
 import 'package:zml_lab/cli/output.dart';
@@ -19,6 +20,7 @@ import 'package:zml_lab/cli/unsaved.dart';
 import 'package:zml_lab/features/perf/application/perf_controller.dart';
 import 'package:zml_lab/features/perf/domain/run_recorder.dart';
 import 'package:zml_lab/features/saved_benchmarks/domain/saved_entry.dart';
+import 'package:zml_lab/features/saved_benchmarks/domain/saved_files.dart';
 import 'package:zml_lab/models/machine.dart';
 import 'package:zml_lab/models/perf_report.dart';
 import 'package:zml_lab/models/run_meta.dart';
@@ -171,6 +173,55 @@ void main() {
       expect(files, hasLength(unsavedKept));
       expect(files.first, endsWith('/p-${100 + unsavedKept + 1}.jsonl.gz'));
       expect(files.last, endsWith('/p-102.jsonl.gz'));
+    });
+  });
+
+  group('export goes', () {
+    const run = (name: 'a-run.jsonl.gz', bytes: [1]);
+    const chat = (name: 'a-chat.json', bytes: [2]);
+    List<String> paths(
+      String? out,
+      List<SavedFile> files, {
+      bool isFolder = false,
+    }) => [
+      for (final f in exportTo(
+        out,
+        files,
+        isFolder: isFolder,
+        today: DateTime(2026, 3, 4),
+      ))
+        f.path,
+    ];
+
+    test('here under its name, or where it\'s told', () {
+      expect(paths(null, [run]), ['a-run.jsonl.gz']);
+      expect(paths('x/b.jsonl.gz', [run]), ['x/b.jsonl.gz']);
+      expect(paths('x', [run], isFolder: true), ['x/a-run.jsonl.gz']);
+      // As what it is, or Import wouldn't take it back.
+      expect(paths('b', [run]), ['b.jsonl.gz']);
+      expect(paths('b.jsonl.gz', [chat]), ['b.json']);
+    });
+
+    test('in one zip for several, or a folder', () {
+      expect(paths(null, [run, chat]), ['saved-benchmarks-2026-03-04.zip']);
+      expect(paths('b.zip', [run, chat]), ['b.zip']);
+      expect(paths('b.zip', [run]), ['b.zip']);
+      expect(paths('x/', [run, run, chat]), [
+        'x/a-run.jsonl.gz',
+        'x/a-run-2.jsonl.gz',
+        'x/a-chat.json',
+      ]);
+      expect(() => paths('b.jsonl.gz', [run, chat]), _error('a .zip'));
+      final zip = exportTo(
+        null,
+        [run, chat],
+        isFolder: false,
+        today: DateTime(2026),
+      ).single.bytes();
+      expect(
+        [for (final f in unzipSavedFiles(zip)) f.name],
+        ['a-run.jsonl.gz', 'a-chat.json'],
+      );
     });
   });
 
