@@ -66,4 +66,48 @@ void main() {
     // Importing the same file again adds nothing.
     expect((await db.importFrom(oldPath)).values.toSet(), {0});
   });
+
+  test('the local machine older builds made up goes, an edited one '
+      'stays', () async {
+    const madeUp = Machine(
+      id: 'local',
+      name: 'local',
+      address: 'localhost',
+      gpus: 'Apple Silicon (Metal)',
+    );
+    const added = Machine(
+      id: 'm-1',
+      name: 'mac',
+      address: '127.0.0.1',
+      gpus: 'Apple Silicon (Metal)',
+    );
+    final dir = Directory.systemTemp.createTempSync('db_local_test');
+    addTearDown(() => dir.deleteSync(recursive: true));
+
+    Future<List<Machine>> upgraded(String name, Machine local) async {
+      final file = File('${dir.path}/$name.sqlite');
+      final old = AppDatabase(NativeDatabase(file));
+      await DriftMachineRepository(old).upsertMachine(local);
+      await DriftMachineRepository(old).upsertMachine(added);
+      await old.customStatement('PRAGMA user_version = 19');
+      await old.close();
+      final db = AppDatabase(NativeDatabase(file));
+      final machines = await DriftMachineRepository(db).allMachines();
+      await db.close();
+      return machines;
+    }
+
+    expect(await upgraded('made-up', madeUp), [added]);
+    final edited = madeUp.copyWith(gpus: 'M4 Max');
+    expect(await upgraded('edited', edited), unorderedEquals([edited, added]));
+
+    // Nor does it come back with an old file.
+    final old = AppDatabase(NativeDatabase(File('${dir.path}/old.sqlite')));
+    await DriftMachineRepository(old).upsertMachine(madeUp);
+    await old.close();
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    expect((await db.importFrom('${dir.path}/old.sqlite'))['machines'], 0);
+    expect(await DriftMachineRepository(db).allMachines(), isEmpty);
+  });
 }

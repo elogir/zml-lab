@@ -111,9 +111,11 @@ class _BenchmarkToolScreenState extends ConsumerState<BenchmarkToolScreen> {
     final fullscreen = ref.watch(appFullscreenProvider);
     final panel = ref.watch(benchmarkTerminalPanelControllerProvider);
     // The target machine's hardware goes on perf recordings.
-    final machine = target.machineId == null
-        ? null
-        : ref.watch(machineMapProvider)[target.machineId];
+    final machine = target.machineIn(ref.watch(machineMapProvider));
+    // An address typed goes by its machine's name, as in zml-lab perf.
+    final machineName = target.isEndpoint
+        ? target.label
+        : machine?.name ?? target.label;
     final host = target.host;
     final port = target.port;
     final endpoint = target.endpoint;
@@ -123,7 +125,7 @@ class _BenchmarkToolScreenState extends ConsumerState<BenchmarkToolScreen> {
             jobId: _adhocJobId,
             jobName: endpoint,
             jobDescription: '',
-            machineName: target.label,
+            machineName: machineName,
             endpoint: endpoint,
             target: target.chat,
           )
@@ -131,14 +133,10 @@ class _BenchmarkToolScreenState extends ConsumerState<BenchmarkToolScreen> {
             jobId: _adhocJobId,
             jobName: endpoint,
             jobDescription: '',
-            machineName: target.label,
+            machineName: machineName,
             host: host,
             port: port,
-            machine: machine?.name,
-            hardware: [
-              machine?.gpus,
-              machine?.memory,
-            ].whereType<String>().where((s) => s.trim().isNotEmpty).join(', '),
+            hardware: machine?.hardware,
           );
 
     // Mounted only while the panel is open (or animating shut) — the split

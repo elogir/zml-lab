@@ -68,6 +68,12 @@ void main() {
             samples_json TEXT NOT NULL DEFAULT '[]'
             ${newer ? ', model TEXT, max_tokens INTEGER, temperature REAL' : ''}
           )''');
+        raw.execute('''
+          CREATE TABLE machines (
+            id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL,
+            address TEXT NOT NULL, vendor TEXT, gpus TEXT, memory TEXT,
+            online INTEGER NOT NULL DEFAULT 1
+          )''');
         if (newer) {
           raw.execute('''
             CREATE TABLE api_endpoints (

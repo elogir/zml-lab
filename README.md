@@ -75,6 +75,7 @@ zml-lab save                                   # the last one, --save forgotten
 zml-lab ls                                     # the saved runs, numbered
 zml-lab show 1                                 # the newest one's report
 zml-lab edit 1 --name "fp8" --tags tpu,fp8     # its name, tags, notes…
+zml-lab edit 1 2 3 --hardware "4x TPU v7x"     # what those runs ran on
 zml-lab rm 3                                   # asks first
 zml-lab export 1 -o run.jsonl.gz               # a saved run's file back
 zml-lab export 1 2 3 -o runs.zip               # or several

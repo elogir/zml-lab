@@ -35,7 +35,7 @@ class EditCommand extends Command<int> {
         abbr: 'm',
         help: 'The model shown; "" for the one the requests named.',
       )
-      ..addOption('hardware', help: 'What the server ran on.')
+      ..addOption('hardware', help: 'What the server ran on, like "4x TPU v7x".')
       ..addOption('server-version')
       ..addOption('server-commit')
       ..addOption('tags', abbr: 't', help: 'Separated by commas.')
@@ -56,7 +56,7 @@ class EditCommand extends Command<int> {
       'in place.';
 
   @override
-  String get summary => "Change a run's name, notes, tags…";
+  String get summary => "Change a run's name, hardware, notes…";
 
   @override
   String get invocation => 'zml-lab edit <run>… [options]';

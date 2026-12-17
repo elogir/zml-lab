@@ -161,6 +161,12 @@ Future<List<Completion>> _values(
     'png' || 'output' || 'dataset' => _paths(typed, (_) => true),
     'machine' => among((e) => e.machine),
     'model' => among((e) => e.model),
+    // The machines' first: they say it the way the next run will.
+    'hardware' => {
+      for (final m in await sources.machines())
+        if (m.hardware.isNotEmpty) m.hardware: m.name,
+      for (final c in await among((e) => e.hardware ?? '')) c.value: c.about,
+    }.entries.map((e) => (value: e.key, about: e.value)).toList(),
     _ => const [],
   };
 }

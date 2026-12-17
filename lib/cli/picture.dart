@@ -112,7 +112,10 @@ class _RunPicture extends StatelessWidget {
           ].join('  ·  '),
           style: context.text.monoSmall,
         ),
-        RunDetailsSummary(details: details),
+        RunDetailsSummary(
+          details: details,
+          hardware: e is PerfEntry ? e.hardwareLabel : null,
+        ),
         const SizedBox(height: AppSpacing.lg),
         ...switch (e) {
           PerfEntry(:final report) => [PerfReportView(report: report)],

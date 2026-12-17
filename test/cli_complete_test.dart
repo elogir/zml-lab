@@ -102,6 +102,7 @@ void main() {
     expect(await tab('ls -s '), contains('throughput'));
     expect(await tab('ls --sort=th'), contains('--sort=throughput'));
     expect(await tab('ls --machine '), ['GB300-1', 'local']);
+    expect(await tab('edit 1 --hardware '), ['4× GB300']);
     expect(await tab('perf --concurrency '), isEmpty);
     expect(await tab('show --png '), [
       'a.jsonl.gz', 'b.zip', 'more/', //

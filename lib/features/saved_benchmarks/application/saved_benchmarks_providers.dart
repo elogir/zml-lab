@@ -2,16 +2,19 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:file_selector/file_selector.dart' show XFile;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/providers/undo_queue.dart';
 import '../../../models/perf_report.dart';
 import '../../../models/run_meta.dart';
 import '../../../models/saved_benchmark.dart';
+import '../../../models/settings.dart' show SavedView;
 import '../../../repositories/perf_report_repository.dart';
 import '../../../repositories/saved_benchmark_repository.dart';
 import '../../perf/domain/run_recorder.dart';
 import '../../perf/domain/run_report.dart';
+import '../../settings/application/settings_controller.dart';
 import '../domain/saved_entry.dart';
 import '../domain/saved_files.dart';
 
@@ -75,11 +78,17 @@ List<SavedEntry> savedEntries(Ref ref) => [
 ];
 
 /// The Saved benchmarks tab's filters, sort, view and selection — kept
-/// while you're on other tabs.
+/// while you're on other tabs, and the view across launches.
 @Riverpod(keepAlive: true)
 class SavedBrowser extends _$SavedBrowser {
   @override
-  SavedBrowse build() => const SavedBrowse();
+  SavedBrowse build() {
+    ref.listen(
+      settingsControllerProvider.select((s) => s.savedView),
+      (_, view) => state = state.copyWith(view: view),
+    );
+    return SavedBrowse(view: ref.read(settingsControllerProvider).savedView);
+  }
 
   void setQuery(String query) => state = state.copyWith(query: query);
 
@@ -103,7 +112,8 @@ class SavedBrowser extends _$SavedBrowser {
     descending: key == state.sortKey ? !state.descending : key.descendingFirst,
   );
 
-  void setView(SavedView view) => state = state.copyWith(view: view);
+  void setView(SavedView view) =>
+      ref.read(settingsControllerProvider.notifier).setSavedView(view);
 
   /// Where a Shift-click's range starts: the run last picked or unpicked
   /// without Shift.

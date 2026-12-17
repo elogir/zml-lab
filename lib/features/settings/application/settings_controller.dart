@@ -64,6 +64,8 @@ class SettingsController extends _$SettingsController {
         'false' => false,
         _ => def.blurHost,
       },
+      savedView:
+          SavedView.values.asNameMap()[raw['savedView']] ?? def.savedView,
       benchPrompt: raw['benchPrompt'] ?? def.benchPrompt,
       benchBatchSize: switch (i('benchBatchSize')) {
         null => def.benchBatchSize,
@@ -130,6 +132,11 @@ class SettingsController extends _$SettingsController {
   void setBlurHost(bool value) {
     state = state.copyWith(blurHost: value);
     _repo.put('blurHost', '$value');
+  }
+
+  void setSavedView(SavedView view) {
+    state = state.copyWith(savedView: view);
+    _repo.put('savedView', view.name);
   }
 
   void setBenchPrompt(String prompt) {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart' show DefaultMaterialLocalizations;
@@ -7,8 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zml_lab/core/theme/app_theme.dart';
 import 'package:zml_lab/core/util/image_clipboard.dart';
 import 'package:zml_lab/core/util/snapshot.dart';
+import 'package:zml_lab/features/saved_benchmarks/application/saved_benchmarks_providers.dart';
 import 'package:zml_lab/features/saved_benchmarks/presentation/saved_benchmark_detail.dart';
 import 'package:zml_lab/models/benchmark.dart';
+import 'package:zml_lab/models/saved_benchmark.dart';
 
 import 'fixtures/saved_runs.dart';
 
@@ -37,12 +40,20 @@ void main() {
     ],
   );
 
+  // What the saved runs' stream emits while the popup is open.
+  late StreamController<List<SavedBenchmark>> saved;
+  setUp(() => saved = StreamController.broadcast());
+  tearDown(() => saved.close());
+
   Future<void> open(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1000, 700);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
+        overrides: [
+          savedBenchmarksStreamProvider.overrideWith((ref) => saved.stream),
+        ],
         child: WidgetsApp(
           color: const Color(0xFF000000),
           localizationsDelegates: const [
@@ -96,6 +107,22 @@ void main() {
     expect(tester.getRect(find.text('Charts')), pinned);
     expect(tester.getTopLeft(find.text('07')).dy, greaterThan(pinned.bottom));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an open run follows what zml-lab edit changes', (tester) async {
+    await open(tester);
+    expect(find.text('4x TPU v7x'), findsNothing);
+    saved.add([
+      chatBenchmark('another'),
+      benchmark.copyWith(name: 'renamed', hardware: '4x TPU v7x'),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('renamed'), findsOneWidget);
+    expect(find.text('4x TPU v7x'), findsOneWidget);
+    // Deleted there, it stays up here.
+    saved.add(const []);
+    await tester.pumpAndSettle();
+    expect(find.text('renamed'), findsOneWidget);
   });
 
   testWidgets('the Charts view copies its graphs', (tester) async {

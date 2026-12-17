@@ -197,14 +197,13 @@ List<String> _perfText(PerfEntry e, PerfReport r, int? width, TermStyle s) {
       if (p.ignoreEos) 'ignore EOS',
       if (p.reasoningEffort.isNotEmpty) 'reasoning ${p.reasoningEffort}',
     ], s),
-    if (d.hardware.isNotEmpty || server.isNotEmpty || d.tags.isNotEmpty)
-      s.dim(
-        [
-          if (d.hardware.isNotEmpty) d.hardware,
-          if (server.isNotEmpty) server,
-          ...d.tags.map((t) => '#$t'),
-        ].join(' · '),
-      ),
+    s.dim(
+      [
+        e.hardwareLabel,
+        if (server.isNotEmpty) server,
+        ...d.tags.map((t) => '#$t'),
+      ].join(' · '),
+    ),
     if (d.notes.isNotEmpty) d.notes,
     '',
     [

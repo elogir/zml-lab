@@ -196,11 +196,7 @@ class PerfCommand extends Command<int> {
         port: target.port,
         jobName: '${target.label}:${target.port}',
         machineName: target.label,
-        machine: target.machine?.name,
-        hardware: [
-          target.machine?.gpus,
-          target.machine?.memory,
-        ].nonNulls.where((s) => s.trim().isNotEmpty).join(', '),
+        hardware: target.machine?.hardware,
       );
       await controller.recorded;
     } finally {

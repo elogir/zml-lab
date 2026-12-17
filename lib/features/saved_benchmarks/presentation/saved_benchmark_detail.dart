@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +17,8 @@ import '../../benchmark/presentation/benchmark_charts.dart';
 import '../../benchmark/presentation/benchmark_request_card.dart';
 import '../../benchmark/presentation/reasoning_view.dart';
 import '../../settings/application/settings_controller.dart';
+import '../application/saved_benchmarks_providers.dart'
+    show savedBenchmarksStreamProvider;
 import '../domain/saved_entry.dart';
 import 'edit_run_dialog.dart';
 import 'export_runs_button.dart';
@@ -121,6 +124,11 @@ class _DetailViewState extends ConsumerState<_DetailView> {
 
   @override
   Widget build(BuildContext context) {
+    // The run may be edited elsewhere while it's open (zml-lab edit).
+    ref.listen(savedBenchmarksStreamProvider, (_, saved) {
+      final now = saved.value?.firstWhereOrNull((b) => b.id == _b.id);
+      if (now != null) setState(() => _b = now);
+    });
     final c = context.colors;
     final b = _b;
 

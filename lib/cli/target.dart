@@ -38,13 +38,10 @@ class CliTarget {
     // A URL without a port means port 80, a bare host the servers' own.
     final port = uri.hasPort ? uri.port : (hasScheme ? 80 : defaultPort);
     for (final m in machines) {
-      if (m.address.toLowerCase() == uri.host ||
-          m.isLocal && _isLocal(uri.host)) {
-        return CliTarget._of(m, port);
-      }
+      if (m.isAt(uri.host)) return CliTarget._of(m, port);
     }
     return CliTarget(
-      host: _isLocal(uri.host) ? localHost : uri.host,
+      host: Machine.isLocalHost(uri.host) ? localHost : uri.host,
       port: port,
     );
   }
@@ -61,7 +58,4 @@ class CliTarget {
 
   /// What saved runs call it: the machine's name, else the host.
   String get label => machine?.name ?? host;
-
-  static bool _isLocal(String host) =>
-      const ['localhost', localHost, '::1', '0.0.0.0'].contains(host);
 }

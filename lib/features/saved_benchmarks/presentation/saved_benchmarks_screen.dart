@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/util/format.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../models/settings.dart' show SavedView;
 import '../../perf/presentation/perf_report_detail.dart';
 import '../application/saved_benchmarks_providers.dart';
 import '../domain/saved_entry.dart';

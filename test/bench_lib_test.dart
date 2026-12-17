@@ -313,7 +313,6 @@ void main() {
             port: server.port,
             jobName: 'test',
             machineName: 'local',
-            machine: '4090-box',
             hardware: '1× RTX 4090, 64 GB',
           )
           .timeout(const Duration(seconds: 30));
@@ -362,7 +361,6 @@ void main() {
       expect(meta['run_id'], report.id);
       expect(meta['target'], {
         'url': 'http://127.0.0.1:${server.port}/v1/',
-        'machine': '4090-box',
       });
       expect(meta['hardware'], {
         'description': '1× RTX 4090, 64 GB',

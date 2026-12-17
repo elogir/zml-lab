@@ -117,8 +117,8 @@ load every line with one column list. ZML-Lab fills in what it can detect. The r
   "client": { "os": "macOS 27.0", "host": "bench-mac" }, // auto
 
   "target": {
-    "url": "http://10.0.0.5:8000/v1/",       // auto
-    "machine": "4090-box"                    // auto — ZML-Lab machine name, if one was picked
+    "url": "http://10.0.0.5:8000/v1/"        // auto. Files from ZML-Lab 0.1.18 and before can
+                                             //   also have a "machine", its name there
   },
   "server": {
     "kind": "zml",                           // auto — the benchmarker's detection, from the

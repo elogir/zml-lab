@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/execution/native_io.dart';
@@ -93,6 +94,12 @@ class BenchmarkTarget {
   /// Host and port (the perf tool takes only these).
   String get host => isEndpoint || customIsUrl ? chat.host : _typedHost;
   int get port => isEndpoint || customIsUrl ? chat.port : _typedPort;
+
+  /// The one of [machines] this points at: the one picked, else the one whose
+  /// address was typed. Null for a host that isn't a saved machine.
+  Machine? machineIn(Map<String, Machine> machines) => machineId != null
+      ? machines[machineId]
+      : machines.values.firstWhereOrNull((m) => m.isAt(host));
 
   /// How the target reads in the UI and in saved runs/reports.
   String get label => isEndpoint

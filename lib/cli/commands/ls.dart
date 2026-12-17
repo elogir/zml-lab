@@ -189,6 +189,7 @@ Map<String, Object?> runJson(Object number, SavedEntry e) => {
   'name': e.name,
   'machine': e.machine,
   'model': e.model,
+  'hardware': e.hardware,
   'concurrency': e.concurrency,
   'tokens_per_second': e.throughput,
   'ttft_p50_ms': e.ttftMs,

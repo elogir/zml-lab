@@ -14,7 +14,6 @@ import 'core/logging/app_log.dart';
 import 'features/perf/domain/run_recorder.dart';
 import 'features/settings/application/settings_controller.dart';
 import 'repositories/endpoint_repository.dart';
-import 'repositories/machine_repository.dart';
 
 /// The `zml-lab` command's entry point, on an engine without a window (Launch
 /// in macos/Runner/AppDelegate.swift).
@@ -83,19 +82,14 @@ Future<void> _run() async {
     }
   }
 
-  // Own the container so we can seed the local machine and load settings
-  // before the first frame (and so the same instance backs the whole app).
+  // Own the container so we can load settings before the first frame (and so
+  // the same instance backs the whole app).
   final container = ProviderContainer();
   try {
     // Before the first frame so the persisted theme doesn't flash.
     await container.read(settingsControllerProvider.notifier).load();
   } catch (e) {
     debugPrint('settings load failed: $e');
-  }
-  try {
-    await ensureLocalMachine(container.read(machineRepositoryProvider));
-  } catch (e) {
-    debugPrint('ensureLocalMachine failed: $e');
   }
   try {
     await syncEndpointKeys(

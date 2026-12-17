@@ -54,7 +54,7 @@ final class SettingsControllerProvider
 }
 
 String _$settingsControllerHash() =>
-    r'795edfad5a763055c76d6fa0604e4643d3fc936c';
+    r'a854619e69e89320d8a3d3d1bc24182b3584179f';
 
 /// The live app settings. Starts from built-in defaults; [load] (called once
 /// at startup, before the first frame) patches in whatever was persisted.

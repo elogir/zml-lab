@@ -12,7 +12,8 @@ import 'run_recorder_types.dart';
 
 /// The report of the run [meta] and [rows] make up: its id is `run_id`, its
 /// details are meta.json's ([RunDetails.fromMeta]; [fallbackName] when it
-/// has no label), the machine is `target.machine` (else the target's host).
+/// has no label), and it's listed under the target's host, or the machine's
+/// name in the files that have one (`target.machine`, until 0.1.18).
 PerfReport reportFromRun(
   Map<String, Object?> meta,
   RunRows rows, {

@@ -24,10 +24,27 @@ abstract class Machine with _$Machine {
   factory Machine.fromJson(Map<String, dynamic> json) =>
       _$MachineFromJson(json);
 
+  /// Its hardware as runs record it: `4x TPU v7x, 4x 192 GB`; empty when
+  /// nothing was said.
+  String get hardware => [
+    gpus,
+    memory,
+  ].nonNulls.map((s) => s.trim()).where((s) => s.isNotEmpty).join(', ');
+
   /// Whether this is the machine the app itself runs on, inferred from the
   /// address.
-  bool get isLocal {
-    final a = address.trim().toLowerCase();
-    return a == 'localhost' || a == '127.0.0.1' || a == '::1' || a == '0.0.0.0';
-  }
+  bool get isLocal => isLocalHost(address);
+
+  /// Whether [host] is this machine's address. All the names this computer has
+  /// for itself are one address: a server on it answers at any of them.
+  bool isAt(String host) =>
+      address.trim().toLowerCase() == host.trim().toLowerCase() ||
+      isLocal && isLocalHost(host);
+
+  static bool isLocalHost(String host) => const {
+    'localhost',
+    '127.0.0.1',
+    '::1',
+    '0.0.0.0',
+  }.contains(host.trim().toLowerCase());
 }

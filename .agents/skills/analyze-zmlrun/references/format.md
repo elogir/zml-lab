@@ -82,7 +82,7 @@ Every field is optional unless marked otherwise.
   "cancelled": false,                         // stopped before its duration
   "app": { "benchmarker_api": 2 },
   "client": { "os": "…", "host": "…" },       // the machine that ran the benchmark
-  "target": { "url": "http://host:port/v1/", "machine": "…" },
+  "target": { "url": "http://host:port/v1/" },
   "server": {
     "kind": "zml",                            // detected from the HTTP Server header: zml (llmd) | vllm | openai | unknown
     "version": "…",                           // auto for vLLM (/version), else manual

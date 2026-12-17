@@ -34,7 +34,7 @@ const _autoMeta = <String, Object?>{
   'ended_at': '2026-10-24T12:00:31Z',
   'cancelled': false,
   'app': {'benchmarker_api': 2},
-  'target': {'url': 'http://10.0.0.5:8000/v1/', 'machine': '4090-box'},
+  'target': {'url': 'http://10.0.0.5:8000/v1/'},
   'server': {'kind': 'zml'},
   'model': {'name': 'Qwen/Qwen3-8B'},
   'hardware': {
@@ -95,10 +95,10 @@ PerfReport _liveReport(String csv, List<(int, List<ChipReading>)> samples) {
   }
   return PerfReport(
     id: _runId,
-    name: '4090-box:8000',
-    jobName: '4090-box:8000',
-    machineName: '4090-box',
-    endpoint: '4090-box:8000',
+    name: '10.0.0.5:8000',
+    jobName: '10.0.0.5:8000',
+    machineName: '10.0.0.5',
+    endpoint: '10.0.0.5:8000',
     benchCommand: '',
     createdAt: DateTime.now(),
     params: const PerfParams(
@@ -161,6 +161,27 @@ void main() {
     }
     return (await spool.finish(meta))!;
   }
+
+  test('a file from before 0.1.19 keeps its machine\'s name', () async {
+    final csv = File('test/fixtures/perf_events.csv').readAsStringSync();
+    Future<PerfReport> read(Map<String, Object?> target) async {
+      final file = await record(csv, const [], {
+        ..._autoMeta,
+        'target': {'url': 'http://10.0.0.5:8000/v1/', ...target},
+      });
+      return reportFromRun(
+        (await readRunMeta(file))!,
+        await readRunRows(file),
+        fallbackName: 'run',
+        fallbackDate: DateTime(2026),
+      );
+    }
+
+    final old = await read({'machine': '4090-box'});
+    expect((old.machineName, old.endpoint), ('4090-box', '4090-box:8000'));
+    final now = await read(const {});
+    expect((now.machineName, now.endpoint), ('10.0.0.5', '10.0.0.5:8000'));
+  });
 
   test('an exported run imports with its saved report\'s numbers', () async {
     final csv = File('test/fixtures/perf_events.csv').readAsStringSync();

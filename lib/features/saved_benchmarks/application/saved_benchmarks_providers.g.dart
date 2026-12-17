@@ -142,17 +142,17 @@ final class SavedEntriesProvider
 String _$savedEntriesHash() => r'a240a6180ff71fd27cc72333f3da7d5bcdf03aff';
 
 /// The Saved benchmarks tab's filters, sort, view and selection — kept
-/// while you're on other tabs.
+/// while you're on other tabs, and the view across launches.
 
 @ProviderFor(SavedBrowser)
 final savedBrowserProvider = SavedBrowserProvider._();
 
 /// The Saved benchmarks tab's filters, sort, view and selection — kept
-/// while you're on other tabs.
+/// while you're on other tabs, and the view across launches.
 final class SavedBrowserProvider
     extends $NotifierProvider<SavedBrowser, SavedBrowse> {
   /// The Saved benchmarks tab's filters, sort, view and selection — kept
-  /// while you're on other tabs.
+  /// while you're on other tabs, and the view across launches.
   SavedBrowserProvider._()
     : super(
         from: null,
@@ -180,10 +180,10 @@ final class SavedBrowserProvider
   }
 }
 
-String _$savedBrowserHash() => r'b43a469317bd1293d9f12674f8c2ba416bae3b26';
+String _$savedBrowserHash() => r'f419906e473600299fd4c7e59bae56f6178741c5';
 
 /// The Saved benchmarks tab's filters, sort, view and selection — kept
-/// while you're on other tabs.
+/// while you're on other tabs, and the view across launches.
 
 abstract class _$SavedBrowser extends $Notifier<SavedBrowse> {
   SavedBrowse build();

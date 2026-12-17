@@ -9,8 +9,7 @@ import 'tables.dart';
 part 'database.g.dart';
 
 /// The app's single SQLite database (via drift), `zml_lab.sqlite` in
-/// [appDataDir]. Starts empty — the local machine is added at startup
-/// (`ensureLocalMachine`); everything else is created by the user, or
+/// [appDataDir]. Starts empty: everything in it is created by the user, or
 /// imported from an older install's file ([importFrom]).
 @DriftDatabase(
   tables: [
@@ -42,7 +41,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 19;
+  int get schemaVersion => 20;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -178,7 +177,17 @@ class AppDatabase extends _$AppDatabase {
           await m.addColumn(savedBenchmarks, savedBenchmarks.reasoningEffort);
         }
       }
+      if (from < 20) await _dropSeededMachine();
     },
+  );
+
+  /// Deletes the `local` machine builds before 20 added by themselves, unless
+  /// it was edited: it called whatever answers at 127.0.0.1 Apple Silicon.
+  /// Which machine that is, is for whoever adds it to say.
+  Future<void> _dropSeededMachine() => customStatement(
+    "DELETE FROM machines WHERE id = 'local' AND name = 'local' "
+    "AND address = 'localhost' AND gpus = 'Apple Silicon (Metal)' "
+    "AND coalesce(memory, '') = '' AND coalesce(vendor, '') = ''",
   );
 
   /// Adds what another ZML-Lab database at [path] has and this one doesn't
@@ -205,6 +214,7 @@ class AppDatabase extends _$AppDatabase {
             'INSERT OR IGNORE INTO main."$name" ($cols) '
             'SELECT $cols FROM old."$name"',
           );
+          if (table == machines) await _dropSeededMachine();
           gained[name] = await _count(name) - before;
         }
       });

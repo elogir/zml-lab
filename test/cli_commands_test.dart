@@ -379,6 +379,7 @@ void main() {
       expect(read('gb300 (1):8001'), ('10.0.0.5', 8001, 'GB300 (1)'));
       expect(read('10.0.0.5'), ('10.0.0.5', 8000, 'GB300 (1)'));
       expect(read('127.0.0.1:9000'), ('127.0.0.1', 9000, 'local'));
+      expect(read('0.0.0.0'), ('127.0.0.1', 8000, 'local'));
       expect(read('local'), ('127.0.0.1', 8000, 'local'));
     });
 
@@ -440,7 +441,8 @@ void main() {
     final lines = runText(runs[1], width: 80);
     expect(lines[0], 'gb300 qwen c64');
     expect(lines[1], contains('GB300-1:8000 · Qwen/Qwen3-8B'));
-    expect(lines[3], startsWith('3000.0 tok/s  ·  3.30 req/s'));
+    expect(lines[2], 'unknown hardware');
+    expect(lines[4], startsWith('3000.0 tok/s  ·  3.30 req/s'));
     expect(lines, contains(startsWith('Time to first token (ms)')));
     expect(lines, contains('Requests in flight'));
     // Nothing for a terminal in what may go to a file.

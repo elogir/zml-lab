@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +8,9 @@ import '../../../core/widgets/widgets.dart';
 import '../../../models/perf_report.dart';
 import '../../../models/run_meta.dart';
 import '../../../repositories/perf_report_repository.dart';
+import '../../saved_benchmarks/application/saved_benchmarks_providers.dart'
+    show perfReportsStreamProvider;
+import '../../saved_benchmarks/domain/saved_entry.dart' show PerfEntry;
 import '../../saved_benchmarks/domain/saved_files.dart' show perfShownMeta;
 import '../../saved_benchmarks/presentation/edit_run_dialog.dart';
 import '../../saved_benchmarks/presentation/run_details_summary.dart';
@@ -116,6 +120,11 @@ class _DetailViewState extends ConsumerState<_DetailView> {
 
   @override
   Widget build(BuildContext context) {
+    // The run may be edited elsewhere while it's open (zml-lab edit).
+    ref.listen(perfReportsStreamProvider, (_, saved) {
+      final now = saved.value?.firstWhereOrNull((r) => r.id == _report.id);
+      if (now != null) setState(() => _report = now);
+    });
     final c = context.colors;
     final size = MediaQuery.sizeOf(context);
     final width = (size.width * 0.68).clamp(520.0, 1160.0);
@@ -191,7 +200,10 @@ class _DetailViewState extends ConsumerState<_DetailView> {
                               ],
                             ],
                           ),
-                          RunDetailsSummary(details: _report.details),
+                          RunDetailsSummary(
+                            details: _report.details,
+                            hardware: PerfEntry(_report).hardwareLabel,
+                          ),
                         ],
                       ),
                     ),

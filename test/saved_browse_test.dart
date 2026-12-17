@@ -330,6 +330,11 @@ void main() {
     for (final q in ['Llama-3.1-8B', '4× GB300', '1a2b3c', 'fp8', 'flash']) {
       expect(entry.matches(q), isTrue, reason: q);
     }
+    // Compared, it ran on what was typed; unknown when nothing was.
+    String compared(SavedEntry e) =>
+        compareFacts([e]).firstWhere((f) => f.label == 'Hardware').text(e);
+    expect(compared(entry), '4× GB300');
+    expect(compared(PerfEntry(original)), 'unknown');
     // Back to the sent model: no alias.
     final reverted = back.withDetails(
       RunDetails(label: back.name, model: sent),

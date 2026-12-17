@@ -12,7 +12,11 @@ import 'package:zml_lab/core/widgets/widgets.dart';
 import 'package:zml_lab/features/saved_benchmarks/application/saved_benchmarks_providers.dart';
 import 'package:zml_lab/features/saved_benchmarks/presentation/saved_benchmarks_screen.dart';
 import 'package:zml_lab/features/saved_benchmarks/presentation/saved_table.dart';
+import 'package:zml_lab/features/settings/application/settings_controller.dart';
+import 'package:zml_lab/models/settings.dart' show SavedView;
+import 'package:zml_lab/repositories/settings_repository.dart';
 
+import 'fixtures/memory_settings.dart';
 import 'fixtures/saved_runs.dart';
 
 /// Notes the files it's given to import, and says they all went in.
@@ -51,6 +55,7 @@ void main() {
     WidgetTester tester, {
     double width = 1400,
     SavedBrowser Function() browser = SavedBrowser.new,
+    MemorySettings? settings,
   }) async {
     tester.view.physicalSize = Size(width, 1000);
     tester.view.devicePixelRatio = 1;
@@ -65,6 +70,9 @@ void main() {
             (ref) => Stream.value(chats),
           ),
           savedBrowserProvider.overrideWith(browser),
+          settingsRepositoryProvider.overrideWithValue(
+            settings ?? MemorySettings(),
+          ),
         ],
         child: WidgetsApp(
           color: const Color(0xFF000000),
@@ -136,6 +144,28 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('the view last picked is there at the next launch', (
+    tester,
+  ) async {
+    final settings = MemorySettings();
+    await pump(tester, settings: settings);
+    expect(find.byType(SavedTable), findsNothing);
+    await tester.tap(find.byIcon(AppIcons.table));
+    await tester.pumpAndSettle();
+    expect(find.byType(SavedTable), findsNWidgets(2));
+
+    // Another launch: new providers, the settings loaded before anything shows.
+    final next = ProviderContainer(
+      overrides: [settingsRepositoryProvider.overrideWithValue(settings)],
+    );
+    addTearDown(next.dispose);
+    await next.read(settingsControllerProvider.notifier).load();
+    expect(next.read(savedBrowserProvider).view, SavedView.table);
+    next.read(savedBrowserProvider.notifier).setView(SavedView.cards);
+    expect(next.read(savedBrowserProvider).view, SavedView.cards);
+    expect(settings.rows['savedView'], 'cards');
+  });
 
   testWidgets('two picked perf runs open side by side', (tester) async {
     await pump(tester);

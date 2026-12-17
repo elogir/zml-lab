@@ -31,7 +31,7 @@ const _meta = <String, Object?>{
   'label': 'Qwen3-8B · c=4',
   'started_at': '2026-10-24T12:00:00Z',
   'ended_at': '2026-10-24T12:00:31Z',
-  'target': {'url': 'http://10.0.0.5:8000/v1/', 'machine': '4090-box'},
+  'target': {'url': 'http://10.0.0.5:8000/v1/'},
   'model': {'name': 'Qwen/Qwen3-8B'},
   'params': {'concurrency': 4, 'max_completion_tokens': 256},
 };

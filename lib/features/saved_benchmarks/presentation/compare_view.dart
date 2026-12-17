@@ -118,7 +118,7 @@ List<CompareFact> _facts(SavedKind kind) => switch (kind) {
     CompareFact('Machine', (e) => e.machine),
     CompareFact('Endpoint', (e) => (e as PerfEntry).report.endpoint),
     CompareFact('Model', (e) => e.model.isEmpty ? '—' : e.model),
-    CompareFact('Hardware', (e) => (e as PerfEntry).hardware ?? '—'),
+    CompareFact('Hardware', (e) => e.hardware ?? 'unknown'),
     CompareFact('Concurrency', (e) => '${e.concurrency}'),
     CompareFact(
       'Duration',
@@ -156,6 +156,7 @@ List<CompareFact> _facts(SavedKind kind) => switch (kind) {
     CompareFact('Machine', (e) => e.machine),
     CompareFact('Endpoint', (e) => (e as ChatEntry).benchmark.endpoint),
     CompareFact('Model', (e) => e.model.isEmpty ? '—' : e.model),
+    CompareFact('Hardware', (e) => e.hardware ?? '—'),
     CompareFact('Batch', (e) => '${e.concurrency}'),
     CompareFact(
       'Max tokens',

@@ -3,6 +3,7 @@ import 'package:collection/collection.dart';
 import '../../../core/util/search.dart';
 import '../../../models/perf_report.dart';
 import '../../../models/saved_benchmark.dart';
+import '../../../models/settings.dart' show SavedView;
 
 /// The Saved benchmarks tab's two kinds of runs.
 enum SavedKind {
@@ -28,6 +29,10 @@ sealed class SavedEntry {
   /// The model as shown: the alias given afterwards, else the one the
   /// requests named; empty when neither.
   String get model;
+
+  /// What it ran on, as given or corrected in its details, else the chips
+  /// zml-smi saw (`4× NVIDIA GB300`); null when neither is known.
+  String? get hardware;
   DateTime get createdAt;
 
   /// Requests in flight at once: the perf run's concurrency, the chat
@@ -77,8 +82,13 @@ class PerfEntry extends SavedEntry {
   @override
   double get seconds => report.totalSeconds;
 
-  /// The chips zml-smi saw (`4× NVIDIA GB300`), or null.
-  String? get hardware => report.chips.isEmpty
+  @override
+  String? get hardware => report.hardware ?? _chips;
+
+  /// [hardware] where it's always said, as a perf run's numbers are about it.
+  String get hardwareLabel => hardware ?? 'unknown hardware';
+
+  String? get _chips => report.chips.isEmpty
       ? null
       : report.chips
             .groupListsBy((c) => c.name ?? c.kind)
@@ -89,7 +99,7 @@ class PerfEntry extends SavedEntry {
   @override
   Iterable<String?> get searchFields => [
     report.endpoint,
-    hardware,
+    _chips,
     report.params.model,
     ...report.details.searchFields,
     report.benchCommand,
@@ -111,6 +121,8 @@ class ChatEntry extends SavedEntry {
   String get machine => benchmark.machineLabel;
   @override
   String get model => benchmark.displayModel ?? '';
+  @override
+  String? get hardware => benchmark.hardware;
   @override
   DateTime get createdAt => benchmark.createdAt;
   @override
@@ -155,9 +167,6 @@ enum SavedSortKey {
   bool get descendingFirst =>
       this == SavedSortKey.date || this == SavedSortKey.throughput;
 }
-
-/// How the tab shows the runs.
-enum SavedView { cards, table }
 
 /// The tab's filters, sort and selection.
 class SavedBrowse {

@@ -3,12 +3,15 @@ import 'package:flutter/widgets.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../models/run_meta.dart';
 
-/// Under a saved run's title: the details typed for it (hardware, server
+/// Under a saved run's title: what it ran on, the details typed for it (server
 /// version and commit, tags), then its notes. Nothing when there are none.
 class RunDetailsSummary extends StatelessWidget {
-  const RunDetailsSummary({super.key, required this.details});
+  const RunDetailsSummary({super.key, required this.details, this.hardware});
 
   final RunDetails details;
+
+  /// Shown for the hardware instead of what [details] has.
+  final String? hardware;
 
   @override
   Widget build(BuildContext context) {
@@ -18,8 +21,9 @@ class RunDetailsSummary extends StatelessWidget {
       if (d.serverVersion.isNotEmpty) d.serverVersion,
       if (d.serverCommit.isNotEmpty) '@ ${d.serverCommit}',
     ].join(' ');
+    final hardware = this.hardware ?? d.hardware;
     final line = [
-      if (d.hardware.isNotEmpty) d.hardware,
+      if (hardware.isNotEmpty) hardware,
       if (server.isNotEmpty) server,
       if (d.tags.isNotEmpty) d.tags.map((t) => '#$t').join(' '),
     ].join('  ·  ');

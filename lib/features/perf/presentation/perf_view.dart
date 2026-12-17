@@ -32,7 +32,6 @@ class PerfView extends ConsumerStatefulWidget {
     required this.machineName,
     required this.host,
     required this.port,
-    this.machine,
     this.hardware,
   });
 
@@ -43,9 +42,8 @@ class PerfView extends ConsumerStatefulWidget {
   final String host;
   final int port;
 
-  /// The saved machine benchmarked, if one was picked, and its hardware —
-  /// recorded in the run's meta.json.
-  final String? machine;
+  /// The hardware of the saved machine the host is, if it's one — recorded
+  /// in the run's meta.json.
   final String? hardware;
 
   @override
@@ -124,7 +122,6 @@ class _PerfViewState extends ConsumerState<PerfView> {
       port: widget.port,
       jobName: widget.jobName,
       machineName: widget.machineName,
-      machine: widget.machine,
       hardware: widget.hardware,
     );
   }

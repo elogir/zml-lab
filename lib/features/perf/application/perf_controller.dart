@@ -155,7 +155,6 @@ class PerfController extends _$PerfController {
   String _endpoint = '';
   String _host = '';
   int _port = 0;
-  String? _machine;
   String? _hardware;
 
   // The run's recording (run_recorder.dart): spooled while it streams,
@@ -242,14 +241,14 @@ class PerfController extends _$PerfController {
   Future<String?> _datasetProblem() =>
       datasetProblem(ref.read(settingsControllerProvider).perfDatasetPath);
 
-  /// Runs the benchmark. [machine] and [hardware] describe the target when
-  /// it's a saved machine (for the recording's meta.json).
+  /// Runs the benchmark. [machineName] is what ZML-Lab lists the run under;
+  /// the recording's meta.json has the [hardware] instead, when it's known,
+  /// as a name says nothing to anyone else.
   Future<void> start({
     required String host,
     required int port,
     required String jobName,
     required String machineName,
-    String? machine,
     String? hardware,
   }) async {
     if (state.phase.isActive) return;
@@ -265,7 +264,6 @@ class PerfController extends _$PerfController {
     _endpoint = '$machineName:$port';
     _host = host;
     _port = port;
-    _machine = machine;
     _hardware = hardware;
     _cancelRequested = false;
     _lastLog = null;
@@ -488,7 +486,7 @@ class PerfController extends _$PerfController {
       'cancelled': report.cancelled,
       'app': {'benchmarker_api': 2},
       if (client.isNotEmpty) 'client': client,
-      'target': {'url': 'http://$_host:$_port/v1/', 'machine': ?_machine},
+      'target': {'url': 'http://$_host:$_port/v1/'},
       'server': {'kind': ?_serverKind, 'version': ?_serverVersion},
       'model': {if (p.model.isNotEmpty) 'name': p.model},
       'hardware': {
