@@ -97,7 +97,7 @@ class _DetailViewState extends ConsumerState<_DetailView> {
       overrides: _shown,
     );
     if (dest == null) return;
-    await revealInFinder(dest);
+    await showInFolder(dest);
     if (mounted) setState(() => _exportedTo = dest);
   }
 
@@ -107,7 +107,7 @@ class _DetailViewState extends ConsumerState<_DetailView> {
         content: perfReportCsv(_report),
         name: _report.name,
       );
-      await revealInFinder(dest);
+      await showInFolder(dest);
       if (mounted) setState(() => _exportedTo = dest);
     } catch (e) {
       if (mounted) setState(() => _exportedTo = 'export failed: $e');

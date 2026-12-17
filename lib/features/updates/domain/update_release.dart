@@ -28,11 +28,12 @@ const updateCodeRequirement =
     'identifier "ai.zml.lab" and '
     'certificate leaf = H"26030c55cf8570725dff36177ae3f74c4874816a"';
 
-/// The release asset an OS installs from (`Platform.operatingSystem`), or null
-/// when there are no release builds for it.
-String? updateAssetFor(String os) => switch (os) {
-  'macos' => 'zml-lab-macos.tar.gz',
-  'linux' => 'zml-lab-linux-x64.tar.gz',
+/// The release asset a platform installs from (`Abi.current()`, as in
+/// `linux_arm64`), or null when there are no release builds for it.
+String? updateAssetFor(String platform) => switch (platform) {
+  'macos_arm64' || 'macos_x64' => 'zml-lab-macos.tar.gz',
+  'linux_x64' => 'zml-lab-linux-x64.tar.gz',
+  'linux_arm64' => 'zml-lab-linux-arm64.tar.gz',
   _ => null,
 };
 

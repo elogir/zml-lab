@@ -4,12 +4,6 @@ import 'perf_report.dart';
 
 part 'settings.freezed.dart';
 
-/// The ShareGPT dataset the benchmarker draws prompts from — where the Perf
-/// tab downloads it.
-const defaultPerfDatasetPath =
-    '~/Library/Application Support/ZML-Lab/'
-    'ShareGPT_V3_unfiltered_cleaned_split.json';
-
 /// Where perf runs look for `zml-smi --api` (chip metrics): empty = the
 /// target's host on the zml-smi port (see `zmlSmiUrl`).
 const defaultChipMetricsUrl = '';
@@ -44,6 +38,9 @@ enum AppThemeMode {
   };
 }
 
+/// How the Saved benchmarks tab shows the runs.
+enum SavedView { cards, table }
+
 /// App-wide preferences. Every field has a built-in default; the settings
 /// store only persists values that differ from it.
 @freezed
@@ -67,6 +64,9 @@ abstract class AppSettings with _$AppSettings {
     /// and screen-sharing. Display only: the real host is still what gets
     /// dialled, and nothing is masked on the way into saved runs.
     @Default(false) bool blurHost,
+
+    /// The Saved benchmarks tab's view, as last picked there.
+    @Default(SavedView.cards) SavedView savedView,
 
     // Defaults the benchmark tool starts with.
     @Default(defaultBenchmarkPrompt) String benchPrompt,
@@ -93,7 +93,7 @@ abstract class AppSettings with _$AppSettings {
     @Default(defaultResultTemplate) String benchCopyTemplate,
 
     /// Where the perf benchmark's ShareGPT dataset is (or gets downloaded).
-    @Default(defaultPerfDatasetPath) String perfDatasetPath,
+    required String perfDatasetPath,
 
     /// `zml-smi --api` to sample chip metrics from during perf runs, as typed
     /// in the Perf tool's Metrics popover: empty = the target's host on

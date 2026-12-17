@@ -21,11 +21,12 @@ Finish a release; never redo it. A pushed tag is permanent. Once it is on origin
 | Step | Likely cause | Fix |
 |---|---|---|
 | Read the version from the tag | The tag isn't `vX.Y.Z`, or pubspec's `X.Y.Z` differs from the tag | Next patch, with pubspec bumped |
-| Fetch the perf benchmarker library | The pinned `libzmlbench-<sha12>.dylib` isn't on the `zmlbench` pre-release, or its checksum differs | If you have the pinned build, `tool/publish_zmlbench.sh` and rerun. Otherwise next patch, with a new pin |
+| Fetch the perf benchmarker library, Fetch the prebuilt libraries | A pinned library isn't on the `zmlbench` pre-release, or its checksum differs | If you have the pinned build, delete its `.sha256` file, `tool/native_libs.sh publish` and rerun. Otherwise next patch, with a new pin |
 | `flutter pub get --enforce-lockfile` | `pubspec.lock` is stale or a hash changed | Run `flutter pub get`, commit, next patch |
 | Build | A compile error the analyzer missed, Flutter (`flutter-version` in the workflow) differing from local, or the `macos-26` runner image changing | Reproduce with `flutter build macos --release` locally, fix, next patch. For a flaky runner, rerun |
 | Code-sign | `ZML_LAB_CODESIGN_P12` or `_PASSWORD` is missing or wrong, or the certificate expired (it is valid until 2036) | Fix the secret ([signing.md](signing.md)), then rerun |
 | Package and sign | `ZML_LAB_UPDATE_KEY` is missing, or doesn't match `updatePublicKey` | Fix the secret, then rerun. Never change `updatePublicKey` to match a new key: installed apps would reject the release |
+| `linux`: Build | "It doesn't run": the pinned `libflutter_engine.so` is from another Flutter than the workflow's. Otherwise a package's build hook, or the runner image | Build the engine again (`tool/linux_engine.sh`), publish and pin it, next patch. The macOS release is out already and fine |
 | Publish | The release already exists, or a GitHub hiccup | Check `gh release view vX.Y.Z`, then rerun |
 
 **Rerun or fix forward.** Rerun the same run (`gh run rerun <id> --failed`) when nothing in the repo has to change: a secret, a flaky runner, or uploading a pin that already exists. A rerun builds the tagged commit with the workflow as it was at that commit. Anything that needs a commit is a new patch release: go back to step 2 and leave the failed tag as it is.

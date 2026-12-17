@@ -21,7 +21,7 @@ import 'commands/save.dart';
 import 'commands/show.dart';
 
 /// Runs the command line [args] (the first is the number of the copy of
-/// stderr the launcher made, see Launch), then exits.
+/// stderr the launcher made, see Launch and linux/cli/main.cc), then exits.
 Future<void> runCli(List<String> args) async {
   _restoreStderr(int.parse(args.first));
   runZonedGuarded(

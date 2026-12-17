@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
@@ -23,7 +24,7 @@ class UpdateInstaller {
   /// Null when this build doesn't update itself: a local build (no stamped
   /// version) or an OS without release builds.
   static UpdateInstaller? forThisApp() {
-    final asset = updateAssetFor(Platform.operatingSystem);
+    final asset = updateAssetFor('${Abi.current()}');
     if (AppVersion.tryParse(appVersion) == null || asset == null) return null;
     final exe = File(Platform.resolvedExecutable);
     // macOS: <name>.app/Contents/MacOS/<exe>. Linux: <bundle>/<exe>.

@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
 
+import '../../../core/util/app_data.dart';
 import 'csv_events.dart';
 import 'run_recorder_types.dart';
 import 'run_trace.dart';
@@ -14,9 +15,7 @@ export 'run_recorder_types.dart';
 
 /// Where finished runs are kept (`<id>.jsonl.gz`), with in-progress
 /// spools under `.spool/`.
-String runsDir() =>
-    debugRunsDir ??
-    '${Platform.environment['HOME']}/Library/Application Support/ZML-Lab/runs';
+String runsDir() => debugRunsDir ?? '${appDataDir()}/runs';
 
 /// Tests point [runsDir] at a temporary folder.
 String? debugRunsDir;

@@ -5,7 +5,7 @@ description: Publish a ZML-Lab release. Takes the repo from wherever it stands t
 
 # Release ZML-Lab
 
-A release is an annotated `vX.Y.Z` tag on master whose message is the release's changelog. Pushing it runs `.github/workflows/release.yml`, which builds, code-signs and publishes three files: `ZML-Lab.dmg`, `zml-lab-macos.tar.gz` and `zml-lab-macos.tar.gz.sig`. Installed apps update themselves to the latest release.
+A release is an annotated `vX.Y.Z` tag on master whose message is the release's changelog. Pushing it runs `.github/workflows/release.yml`, which builds, code-signs and publishes three files: `ZML-Lab.dmg`, `zml-lab-macos.tar.gz` and `zml-lab-macos.tar.gz.sig`. It then adds Linux's, for x64 and arm64: the app with its signature (`zml-lab-linux-<arch>.tar.gz` and `.sig`) and the `zml-lab` command (`zml-lab-cli-linux-<arch>.tar.gz`). Installed apps update themselves to the latest release.
 
 Rules for every step:
 - Release from `master` only. Never force-push.
@@ -29,7 +29,7 @@ Resume at the first row that matches:
 | State | Next |
 |---|---|
 | Not on master, or behind origin/master | Stop and ask |
-| HEAD's tag is on origin and its release has all three assets | Done: give step 7's report |
+| HEAD's tag is on origin and its release has all nine assets | Done: give step 7's report |
 | HEAD's tag is on origin and its run is queued or in progress | Step 7 |
 | HEAD's tag is on origin, and its run failed or there's no release | [references/recovery.md](references/recovery.md) |
 | HEAD is tagged but the tag is only local | Step 6 |
@@ -37,23 +37,24 @@ Resume at the first row that matches:
 | No commits since the latest tag | Nothing to release: say so and stop |
 | Otherwise | Steps 2 to 7 |
 
-## 2. The benchmarker library
+## 2. The prebuilt libraries
 
-`native/libzmlbench.dylib` is the perf benchmarker, a C library loaded over FFI.
-- It is built elsewhere and copied in by hand. Never build it here.
-- It is gitignored.
-- Release CI ignores the local file. It downloads the build pinned in `native/libzmlbench.dylib.sha256` from the repo's `zmlbench` pre-release, as asset `libzmlbench-<first 12 hex of the sha>.dylib`, and checks it against the pin.
+Releases are made with five prebuilt libraries (`native/README.md`):
+- `native/libzmlbench.dylib` and `native/linux-<x64|arm64>/libzmlbench.so`, the perf benchmarker, a C library loaded over FFI. It is built elsewhere and copied in by hand. Never build it here.
+- `native/linux-<x64|arm64>/libflutter_engine.so`, the engine the Linux command runs on. `tool/linux_engine.sh` builds it, on Linux. It must be from the same Flutter version as `flutter-version` in `release.yml`: when that changed since the last tag, these two must have changed too.
+
+They are gitignored. Release CI ignores the local files. It downloads the builds pinned in the `.sha256` files from the repo's `zmlbench` pre-release, as assets named `<library>[-linux-<arch>]-<first 12 hex of the sha>`, and checks them against the pins (`tool/native_libs.sh fetch`).
 - That pre-release and its `zmlbench` tag are a build input, not an app release, and the updater never sees them. Leave the tag alone.
 
-`status.sh` compares the local file, the pin and the pre-release:
+`status.sh` compares each local file, its pin and the pre-release:
 - **Same as the pin, and the asset is present:** current. CI will ship it.
-- **Local file missing:** CI still ships the pin. Locally, the bench_lib tests skip and a local build has no Perf tab.
+- **Local file missing:** CI still ships the pin. Without `libzmlbench.dylib`, the bench_lib tests skip and a local build has no Perf tab.
 - **Local file differs from the pin:** someone copied in another build. Ask the user whether it's the one to ship.
 - **Asset missing from the pre-release:** CI's fetch step will fail. If the local file has the pinned sha, publish it (below). Otherwise ask the user for that build.
 
 Nothing here shows whether the benchmarker's source has changed. If the user says it has, ask them for the new build's path; never guess one. To ship a new build:
-1. Copy it to `native/libzmlbench.dylib`. Check that `lipo -archs` lists `arm64`.
-2. Ask the user before running `tool/publish_zmlbench.sh`, because it uploads to GitHub. It adds the asset to the `zmlbench` pre-release and rewrites the `.sha256` pin.
+1. Copy it to its place in `native/`, for each platform. Check that `lipo -archs` lists `arm64` for the macOS one.
+2. Ask the user before running `tool/native_libs.sh publish`, because it uploads to GitHub. It adds the libraries that changed to the `zmlbench` pre-release and rewrites their `.sha256` pins.
 3. Commit the `.sha256` file, saying what changed in the library.
 4. Run step 3 in full, including the release build. A new native asset needs a full `flutter test` or `flutter run`, never a hot reload.
 
@@ -136,7 +137,7 @@ The run takes about 10 minutes, so run the watch in the background.
 **On success**, run `gh release view vX.Y.Z` and report:
 - the release URL;
 - that its notes are the changelog. If they're missing (a tag made without one), set them with `gh release edit vX.Y.Z --notes-file <file>`. Never re-tag;
-- each asset with its size: `ZML-Lab.dmg`, `zml-lab-macos.tar.gz` and `zml-lab-macos.tar.gz.sig`;
+- each asset with its size: `ZML-Lab.dmg`, `zml-lab-macos.tar.gz` and `zml-lab-macos.tar.gz.sig`, then for both `x64` and `arm64` `zml-lab-linux-<arch>.tar.gz`, its `.sig` and `zml-lab-cli-linux-<arch>.tar.gz`, which the `linux` jobs add once the macOS app is out;
 - the benchmarker build it ships (the pin's first 12 hex).
 
 **On failure**, run `gh run view <id> --log-failed`. Report the failing step and its log lines, then the likely cause: signing secrets, the code-signing requirement, the runner, or the pinned library missing. Then follow [references/recovery.md](references/recovery.md). The keys and certificate are described in [references/signing.md](references/signing.md).

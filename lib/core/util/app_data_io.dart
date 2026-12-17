@@ -13,6 +13,14 @@ String appDataDir() {
   return '${env['HOME']}/Library/Application Support/ZML-Lab';
 }
 
+/// [appDataDir] as shown, `~` for the home directory.
+String appDataDirShown() {
+  final dir = appDataDir(), home = Platform.environment['HOME'];
+  return home != null && home.isNotEmpty && dir.startsWith('$home/')
+      ? '~${dir.substring(home.length)}'
+      : dir;
+}
+
 /// The database file, its folder created if missing.
 Future<String> appDatabasePath() async {
   final dir = await Directory(appDataDir()).create(recursive: true);

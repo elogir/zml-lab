@@ -2,6 +2,7 @@
 // release signature (signed here with a throwaway key, the way
 // tool/update_signing.dart signs in CI).
 import 'dart:convert';
+import 'dart:ffi' show Abi;
 
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -86,6 +87,13 @@ void main() {
         isNull,
       );
     });
+  });
+
+  test('each platform installs its own build', () {
+    expect(updateAssetFor('${Abi.macosArm64}'), 'zml-lab-macos.tar.gz');
+    expect(updateAssetFor('${Abi.linuxX64}'), 'zml-lab-linux-x64.tar.gz');
+    expect(updateAssetFor('${Abi.linuxArm64}'), 'zml-lab-linux-arm64.tar.gz');
+    expect(updateAssetFor('${Abi.windowsX64}'), isNull);
   });
 
   group('verifyUpdateSignature', () {

@@ -8,10 +8,12 @@
 # The release gets zml-lab-macos.tar.gz and its signature, which installed
 # apps pick up (lib/features/updates), and ZML-Lab.dmg for a first install.
 # The app is code-signed with the release certificate (tool/macos_sign.sh), so
-# macOS keeps its permissions across updates. Needs the ZML_LAB_UPDATE_KEY,
-# ZML_LAB_CODESIGN_P12 and ZML_LAB_CODESIGN_PASSWORD secrets and the pinned
-# perf benchmarker library (native/libzmlbench.dylib.sha256, see
-# native/README.md).
+# macOS keeps its permissions across updates. Then Linux's builds are added to
+# it: the app (zml-lab-linux-<arch>.tar.gz and its signature, for installed
+# apps too) and the zml-lab command (zml-lab-cli-linux-<arch>.tar.gz), each to
+# unpack and run. Needs the ZML_LAB_UPDATE_KEY, ZML_LAB_CODESIGN_P12 and
+# ZML_LAB_CODESIGN_PASSWORD secrets and the pinned prebuilt libraries
+# (native/README.md).
 name: Release
 
 on:
@@ -51,10 +53,7 @@ jobs:
       - name: Fetch the perf benchmarker library
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          sha=$(cat native/libzmlbench.dylib.sha256)
-          gh release download zmlbench --pattern "libzmlbench-$(echo "$sha" | cut -c1-12).dylib" --output native/libzmlbench.dylib
-          echo "$sha  native/libzmlbench.dylib" | shasum -a 256 -c
+        run: tool/native_libs.sh fetch macos
 
       # Exactly the versions and content hashes in pubspec.lock, or fail.
       - run: flutter pub get --enforce-lockfile
@@ -93,3 +92,54 @@ jobs:
           --title "ZML-Lab $VERSION"
           --notes-from-tag
           --verify-tag
+
+  # Into the release the job above made: the macOS app doesn't wait for it.
+  linux:
+    needs: macos
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: ubuntu-22.04 }
+          - { arch: arm64, runner: ubuntu-22.04-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # From git: Flutter has no archive for Linux on arm64. The same version
+      # as above, and as the engine in native/linux-<arch>/.
+      - name: Get Flutter
+        run: |
+          version=$(sed -n 's/^ *flutter-version: *//p' .github/workflows/release.yml | head -1)
+          git clone -q --depth 1 -b "$version" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build libgtk-3-dev libxi-dev
+
+      - name: Fetch the prebuilt libraries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tool/native_libs.sh fetch linux-${{ matrix.arch }}
+
+      - run: flutter pub get --enforce-lockfile
+
+      - name: Build
+        run: |
+          tool/linux_app.sh "${GITHUB_REF_NAME#v}"
+          tool/linux_cli.sh "${GITHUB_REF_NAME#v}"
+
+      - name: Sign the app
+        env:
+          ZML_LAB_UPDATE_KEY: ${{ secrets.ZML_LAB_UPDATE_KEY }}
+        run: |
+          app=build/zml-lab-linux-${{ matrix.arch }}.tar.gz
+          dart run tool/update_signing.dart sign "${GITHUB_REF_NAME#v}" $app > $app.sig
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release upload "$GITHUB_REF_NAME" --clobber
+          build/zml-lab-linux-${{ matrix.arch }}.tar.gz
+          build/zml-lab-linux-${{ matrix.arch }}.tar.gz.sig
+          build/zml-lab-cli-linux-${{ matrix.arch }}.tar.gz

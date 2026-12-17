@@ -85,22 +85,27 @@ if [ -n "$target" ]; then
   fi
 fi
 
-echo "== benchmarker library"
-pin=$(cat native/libzmlbench.dylib.sha256 2>/dev/null)
-say "pinned sha256:" "${pin:-none}"
-if [ -f native/libzmlbench.dylib ]; then
-  sha=$(shasum -a 256 native/libzmlbench.dylib | cut -d' ' -f1)
-  [ "$sha" = "$pin" ] && same="same as the pin" || same="DIFFERS from the pin ($sha)"
-  say "native/libzmlbench.dylib:" "$same, $(lipo -archs native/libzmlbench.dylib)"
-else
-  say "native/libzmlbench.dylib:" "missing"
-fi
-if [ -n "$have_gh" ] && [ -n "$pin" ]; then
-  asset="libzmlbench-$(echo "$pin" | cut -c1-12).dylib"
-  if gh release view zmlbench --json assets --jq '.assets[].name' | grep -qx "$asset"; then
-    say "zmlbench pre-release:" "has $asset"
+echo "== prebuilt libraries"
+[ -z "$have_gh" ] || published=$(gh release view zmlbench --json assets --jq '.assets[].name')
+for lib in native/libzmlbench.dylib native/linux-x64/libzmlbench.so \
+  native/linux-x64/libflutter_engine.so native/linux-arm64/libzmlbench.so \
+  native/linux-arm64/libflutter_engine.so; do
+  pin=$(cat "$lib.sha256" 2>/dev/null)
+  if [ ! -f "$lib" ]; then
+    state="no local file"
+  elif [ -z "$pin" ]; then
+    state="here"
+  elif [ "$(shasum -a 256 "$lib" | cut -d' ' -f1)" = "$pin" ]; then
+    state="same as the pin"
   else
-    say "zmlbench pre-release:" "MISSING $asset (CI's fetch will fail)"
+    state="DIFFERS from the pin"
   fi
-fi
+  if [ -z "$pin" ]; then
+    state="$state, NOT PINNED (CI's fetch will fail)"
+  elif [ -n "$have_gh" ]; then
+    echo "$published" | grep -q "$(echo "$pin" | cut -c1-12)" &&
+      state="$state, published" || state="$state, NOT PUBLISHED (CI's fetch will fail)"
+  fi
+  say "$lib:" "$state"
+done
 [ -n "$have_gh" ] || echo "warning: gh missing or not signed in: no workflow, release or library checks"

@@ -151,7 +151,7 @@ class _PerfViewState extends ConsumerState<PerfView> {
   Future<void> _export(String runFile) async {
     final dest = await showExportRunDialog(context, runFile: runFile);
     if (dest == null) return;
-    await revealInFinder(dest);
+    await showInFolder(dest);
     if (mounted) setState(() => _exportedTo = dest);
   }
 

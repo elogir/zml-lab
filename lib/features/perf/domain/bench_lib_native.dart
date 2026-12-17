@@ -9,7 +9,7 @@ import 'bench_lib_types.dart';
 
 export 'bench_lib_types.dart';
 
-// The C API of the prebuilt native/libzmlbench.dylib (zmlbench_start / _stop
+// The C API of the prebuilt libzmlbench in native/ (zmlbench_start / _stop
 // / _free / _version). Bundled as a code asset by hook/build.dart.
 const _asset = 'package:zml_lab/zmlbench.dart';
 const _apiVersion = 2;
@@ -46,7 +46,7 @@ String? benchLibProblem() {
         ? null
         : 'benchmark library speaks API v$v, the app expects v$_apiVersion';
   } on ArgumentError {
-    // The asset isn't bundled: the build found no native/libzmlbench.dylib.
+    // The asset isn't bundled: the build found none in native/.
     return 'the benchmark library is missing from this build';
   }
 }

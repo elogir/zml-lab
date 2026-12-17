@@ -1,7 +1,7 @@
 /// The ShareGPT dataset the benchmarker replays: ~94k real ChatGPT
 /// conversations people shared on sharegpt.com, as cleaned and split for
 /// Vicuna (the file vLLM's benchmark uses too). Downloaded once, from the
-/// Perf tab.
+/// Perf tab or by the first `zml-lab perf`.
 abstract final class ShareGpt {
   static final url = Uri.parse(
     'https://huggingface.co/datasets/anon8231489123/'

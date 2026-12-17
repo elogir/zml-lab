@@ -65,15 +65,18 @@ Future<void> _run() async {
       debugPrint('flterm web init failed: $e');
     }
   } else {
-    // Frameless desktop window with a custom title bar; keep the native macOS
-    // traffic-light controls.
     if (WindowManager.instance.getCurrent() case final window?) {
+      // On macOS the title bar is the app's own (AppShell), around the
+      // system's traffic lights.
+      if (defaultTargetPlatform == TargetPlatform.macOS) {
+        window
+          ..titleBarStyle = TitleBarStyle.hidden
+          ..isWindowControlButtonsVisible = true
+          ..backgroundColor = const Color(0x00000000).toNative();
+      }
       window
-        ..titleBarStyle = TitleBarStyle.hidden
-        ..isWindowControlButtonsVisible = true
         ..setSize(const Size(1240, 800).toNative(), false)
         ..minimumSize = const Size(960, 640).toNative()
-        ..backgroundColor = const Color(0x00000000).toNative()
         ..center()
         ..show()
         ..focus();

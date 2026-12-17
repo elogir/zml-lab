@@ -2,11 +2,18 @@ import 'dart:convert';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/util/app_data.dart';
 import '../../../models/perf_report.dart';
 import '../../../models/settings.dart';
 import '../../../repositories/settings_repository.dart';
+import '../../perf/domain/sharegpt.dart';
 
 part 'settings_controller.g.dart';
+
+/// Every setting as it is until it's changed.
+final defaultSettings = AppSettings(
+  perfDatasetPath: '${appDataDirShown()}/${ShareGpt.fileName}',
+);
 
 /// A sampling temperature as typed: no upper cap (servers accept different
 /// ranges), negatives floor at 0, and a non-finite value (`Infinity`, `NaN`,
@@ -21,7 +28,7 @@ double? sanitizeTemperature(double? t) =>
 @Riverpod(keepAlive: true)
 class SettingsController extends _$SettingsController {
   @override
-  AppSettings build() => const AppSettings();
+  AppSettings build() => defaultSettings;
 
   SettingsRepository get _repo => ref.read(settingsRepositoryProvider);
 
@@ -32,7 +39,7 @@ class SettingsController extends _$SettingsController {
     double? d(String k) => double.tryParse(raw[k] ?? '');
     int? i(String k) => int.tryParse(raw[k] ?? '');
 
-    const def = AppSettings();
+    final def = defaultSettings;
     state = AppSettings(
       themeMode:
           AppThemeMode.values.asNameMap()[raw['themeMode']] ?? def.themeMode,
@@ -207,7 +214,7 @@ class SettingsController extends _$SettingsController {
   void setPerfDatasetPath(String path) {
     final v = path.trim();
     state = state.copyWith(
-      perfDatasetPath: v.isEmpty ? defaultPerfDatasetPath : v,
+      perfDatasetPath: v.isEmpty ? defaultSettings.perfDatasetPath : v,
     );
     v.isEmpty
         ? _repo.remove('perfDatasetPath')
@@ -224,6 +231,6 @@ class SettingsController extends _$SettingsController {
   /// Back to built-in defaults, wiping the store.
   Future<void> resetAll() async {
     await _repo.clear();
-    state = const AppSettings();
+    state = defaultSettings;
   }
 }

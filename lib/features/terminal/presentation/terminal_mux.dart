@@ -414,6 +414,9 @@ class _TerminalMuxState extends ConsumerState<TerminalMux> {
     _revealLastTab();
   }
 
+  /// flutter_inappwebview has nothing for Linux.
+  static bool get _webTabsWork => defaultTargetPlatform != TargetPlatform.linux;
+
   void _addWebTab() {
     final leaf = _Leaf(_WebContent(_WebSession()));
     setState(() {
@@ -639,7 +642,7 @@ class _TerminalMuxState extends ConsumerState<TerminalMux> {
   Widget _buildTabStrip() {
     final addButtons = <Widget>[
       _BarButton(icon: AppIcons.add, onPressed: _addTab),
-      _BarButton(icon: AppIcons.web, onPressed: _addWebTab),
+      if (_webTabsWork) _BarButton(icon: AppIcons.web, onPressed: _addWebTab),
     ];
     return LayoutBuilder(
       builder: (context, cons) {

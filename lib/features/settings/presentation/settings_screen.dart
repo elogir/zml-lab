@@ -1,4 +1,5 @@
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -255,20 +256,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           : null,
                     ),
                   ),
-                  _SettingRow(
-                    title: 'Option as Meta',
-                    description:
-                        'Option+letter sends ESC+letter so Option+F/B jump '
-                        'words in the shell.',
-                    control: SegmentedControl<bool>(
-                      value: s.terminalOptionAsMeta,
-                      onChanged: _controller.setTerminalOptionAsMeta,
-                      options: const [
-                        SegmentOption(value: true, label: 'On'),
-                        SegmentOption(value: false, label: 'Off'),
-                      ],
+                  // Elsewhere that's Alt, with no characters of its own to type.
+                  if (defaultTargetPlatform == TargetPlatform.macOS)
+                    _SettingRow(
+                      title: 'Option as Meta',
+                      description:
+                          'Option+letter sends ESC+letter so Option+F/B jump '
+                          'words in the shell.',
+                      control: SegmentedControl<bool>(
+                        value: s.terminalOptionAsMeta,
+                        onChanged: _controller.setTerminalOptionAsMeta,
+                        options: const [
+                          SegmentOption(value: true, label: 'On'),
+                          SegmentOption(value: false, label: 'Off'),
+                        ],
+                      ),
                     ),
-                  ),
                 ],
               ),
               const SizedBox(height: AppSpacing.xl),
@@ -418,16 +421,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       field: AppTextField(
                         controller: _perfDataset,
                         mono: true,
-                        placeholder: defaultPerfDatasetPath,
+                        placeholder: defaultSettings.perfDatasetPath,
                         onChanged: _controller.setPerfDatasetPath,
                       ),
                       // To find it — and delete or move it — in Finder.
                       actions: ({required stretch}) => AppButton(
-                        label: 'Show in Finder',
+                        label: showInFolderLabel,
                         icon: AppIcons.folder,
                         fill: stretch,
                         onPressed: () =>
-                            revealInFinder(expandUserPath(s.perfDatasetPath)),
+                            showInFolder(expandUserPath(s.perfDatasetPath)),
                       ),
                     ),
                   ),
@@ -617,10 +620,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     title: 'Database',
                     description:
                         'Saved runs, machines, endpoints and settings, kept '
-                        'in ~/Library/Application Support/ZML-Lab. Builds '
-                        'before 0.1.4 kept them in ~/Documents/zml_lab.sqlite: '
-                        'import that file to bring them over. Whatever is '
-                        'already here stays as it is.',
+                        'in ${appDataDirShown()}. '
+                        // The only ones there were then.
+                        '${defaultTargetPlatform == TargetPlatform.macOS ? 'Builds before 0.1.4 kept them in '
+                                  '~/Documents/zml_lab.sqlite: import that '
+                                  'file to bring them over. ' : 'Import another one to add what it has. '}'
+                        'Whatever is already here stays as it is.',
                     stacked: true,
                     control: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -634,10 +639,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             ),
                             const SizedBox(width: AppSpacing.sm),
                             AppButton(
-                              label: 'Show in Finder',
+                              label: showInFolderLabel,
                               icon: AppIcons.folder,
                               onPressed: () async =>
-                                  revealInFinder(await appDatabasePath()),
+                                  showInFolder(await appDatabasePath()),
                             ),
                           ],
                         ),

@@ -8,7 +8,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/perf/application/perf_controller.dart';
 import '../../features/perf/domain/bench_runner.dart';
+import '../../features/perf/domain/download.dart';
 import '../../features/perf/domain/run_recorder.dart';
+import '../../features/perf/domain/sharegpt.dart';
 import '../../features/saved_benchmarks/domain/saved_entry.dart';
 import '../../features/settings/application/settings_controller.dart';
 import '../../models/perf_report.dart';
@@ -74,7 +76,9 @@ class PerfCommand extends Command<int> {
       ..addOption(
         'dataset',
         valueHelp: 'file',
-        help: "The ShareGPT file (the app's, unless given).",
+        help:
+            "The ShareGPT file (the app's, unless given; downloaded if it "
+            "isn't there).",
       )
       ..addOption(
         'zml-smi',
@@ -159,7 +163,7 @@ class PerfCommand extends Command<int> {
       settings.setPerfChipMetricsUrl(url);
     }
     final controller = _container.read(_run.notifier);
-    await _preflight(controller);
+    await _preflight(controller, given: args.option('dataset') != null);
     if (params.model.isEmpty) {
       params = params.copyWith(model: await _servedModel(target));
     }
@@ -221,15 +225,49 @@ class PerfCommand extends Command<int> {
     return report.errorCount >= report.totalRequests ? 1 : 0;
   }
 
-  Future<void> _preflight(PerfController controller) async {
+  /// Throws what would keep a run from starting. The prompts are fetched if
+  /// they're missing, unless they're a file [given].
+  Future<void> _preflight(
+    PerfController controller, {
+    required bool given,
+  }) async {
+    if (controller.libraryProblem() case final problem?) {
+      throw CliError(problem);
+    }
     final problem = await controller.preflight();
     if (problem == null) return;
-    throw CliError(
-      controller.libraryProblem() != null
-          ? problem
-          : "$problem: the app's Perf tab downloads it, or give a file with "
-                '--dataset',
+    if (given) throw CliError(problem);
+    await _fetchPrompts(
+      _container.read(settingsControllerProvider).perfDatasetPath,
     );
+  }
+
+  /// Downloads the prompts to [path], where the app looks for them too. A
+  /// download cut short goes on from there the next time.
+  Future<void> _fetchPrompts(String path) async {
+    String mb(int bytes) => '${(bytes / 1e6).round()}';
+    final total = mb(ShareGpt.bytes);
+    stderr.writeln(
+      'Downloading the prompts to $path, this once: $total MB from '
+      '${ShareGpt.url.host}',
+    );
+    final download = startDownload(
+      url: ShareGpt.url,
+      dest: expandUserPath(path),
+      sha256: ShareGpt.sha256,
+    );
+    if (stderr.hasTerminal) {
+      download.progress.listen(
+        (p) => stderr.write('\r${mb(p.received)} of $total MB'),
+      );
+    }
+    try {
+      await download.done;
+    } catch (e) {
+      throw CliError('$e; --dataset takes a file you have');
+    } finally {
+      if (stderr.hasTerminal) stderr.write('\r\x1b[K');
+    }
   }
 
   /// The one model [target] serves; empty when it lists none (llmd takes any

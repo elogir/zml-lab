@@ -1,12 +1,11 @@
 import 'package:flutter/widgets.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 
 /// The app's type ramp.
 ///
 /// Two families, per the brief:
-///  - **Inter** for prose / UI chrome (via google_fonts).
+///  - **Inter** (bundled) for prose / UI chrome.
 ///  - **JetBrains Mono** (bundled) for anything "machine-ish": hostnames,
 ///    ports, paths, commands, log output, metrics.
 ///
@@ -45,6 +44,7 @@ class AppTypography {
   final TextStyle monoBadge;
   final TextStyle button;
 
+  static const String sansFamily = 'Inter';
   static const String monoFamily = 'JetBrains Mono';
 
   factory AppTypography.from(AppColors c) {
@@ -54,7 +54,8 @@ class AppTypography {
       Color color, {
       double? spacing,
       double height = 1.4,
-    }) => GoogleFonts.inter(
+    }) => TextStyle(
+      fontFamily: sansFamily,
       fontSize: size,
       fontWeight: weight,
       color: color,

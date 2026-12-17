@@ -7,39 +7,46 @@ import 'package:hooks/hooks.dart';
 /// for the Perf tab to load over FFI (lib/features/perf/domain/bench_lib.dart).
 ///
 /// The library isn't built here: drop it in as `native/libzmlbench.dylib`
-/// (built elsewhere, e.g. `bazel build -c opt //tools/benchmark:zmlbench`
-/// and copied in). Without it — or with one for another architecture —
-/// the app still builds, just without the library; the Perf tab says so.
+/// (built elsewhere, see native/README.md), or for the Linux command as
+/// `native/linux-<x64|arm64>/libzmlbench.so`. Without it — or with one for
+/// another architecture — the app still builds, just without the library; the
+/// Perf tab says so.
 void main(List<String> args) async {
   await build(args, (input, output) async {
     if (!input.config.buildCodeAssets) return;
     final code = input.config.code;
-    if (code.targetOS != OS.macOS) return;
-    final arch = switch (code.targetArchitecture) {
-      Architecture.arm64 => 'arm64',
-      Architecture.x64 => 'x86_64',
-      final a => throw UnsupportedError('benchmark library: no slice for $a'),
+    final file = switch (code.targetOS) {
+      OS.macOS => 'native/libzmlbench.dylib',
+      OS.linux => 'native/linux-${code.targetArchitecture}/libzmlbench.so',
+      _ => null,
     };
+    if (file == null) return;
 
-    final prebuilt = File.fromUri(
-      input.packageRoot.resolve('native/libzmlbench.dylib'),
-    );
+    final prebuilt = File.fromUri(input.packageRoot.resolve(file));
     // Picked up (or noticed gone) on the next build.
-    output.dependencies.add(prebuilt.parent.uri);
+    if (prebuilt.parent.existsSync()) {
+      output.dependencies.add(prebuilt.parent.uri);
+    }
     if (!prebuilt.existsSync()) {
       stderr.writeln(
-        'zml_lab: native/libzmlbench.dylib not found — the perf '
-        'benchmarker is not bundled.',
+        'zml_lab: $file not found — the perf benchmarker is not bundled.',
       );
       return;
     }
     output.dependencies.add(prebuilt.uri);
-    if (!(await _archs(prebuilt)).contains(arch)) {
-      stderr.writeln(
-        'zml_lab: native/libzmlbench.dylib has no $arch slice — the perf '
-        'benchmarker is not bundled for $arch.',
-      );
-      return;
+    if (code.targetOS == OS.macOS) {
+      final arch = switch (code.targetArchitecture) {
+        Architecture.arm64 => 'arm64',
+        Architecture.x64 => 'x86_64',
+        final a => throw UnsupportedError('benchmark library: no slice for $a'),
+      };
+      if (!(await _archs(prebuilt)).contains(arch)) {
+        stderr.writeln(
+          'zml_lab: $file has no $arch slice — the perf benchmarker is not '
+          'bundled for $arch.',
+        );
+        return;
+      }
     }
 
     final lib = File.fromUri(

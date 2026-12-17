@@ -31,6 +31,8 @@ Future<String> exportTextFile({
   required String name,
 }) async => throw UnsupportedError('export needs the desktop app');
 
-Future<void> revealInFinder(String path) async {}
+const showInFolderLabel = 'Show in folder';
+
+Future<void> showInFolder(String path) async {}
 
 const benchRunnerAvailable = false;

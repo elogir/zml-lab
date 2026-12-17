@@ -131,7 +131,9 @@ class TerminalSession {
 
   void _start(String? workingDirectory, Map<String, String>? environment) {
     try {
-      final shell = Platform.environment['SHELL'] ?? '/bin/zsh';
+      final shell =
+          Platform.environment['SHELL'] ??
+          (Platform.isMacOS ? '/bin/zsh' : '/bin/bash');
       final pty = runCommand == null
           // -l: a login shell, like Terminal.app spawns. A GUI app only
           // inherits launchd's minimal PATH, and a non-login zsh never

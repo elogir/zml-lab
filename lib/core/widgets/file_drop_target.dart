@@ -1,16 +1,17 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../theme/app_theme.dart';
 import 'app_icons.dart';
 
-/// Takes files dragged from Finder onto the window, anywhere on it, while
+/// Takes files dragged onto the window, anywhere on it, while
 /// [child] is on screen. Over the window they cover [child] with what
 /// dropping them does.
 ///
-/// macOS only (`MainFlutterWindow.swift` is the other end); elsewhere it's
-/// just [child]. With a dialog open the files are refused, as a click on
-/// [child] would be.
+/// On macOS and Linux (`MainFlutterWindow.swift` and `file_drop.cc` are the
+/// other end); elsewhere it's just [child]. With a dialog open the files are
+/// refused, as a click on [child] would be.
 class FileDropTarget extends StatefulWidget {
   const FileDropTarget({
     super.key,
@@ -30,6 +31,12 @@ class FileDropTarget extends StatefulWidget {
 
   final bool enabled;
   final Widget child;
+
+  /// Whether files can be dropped here at all.
+  static bool get works => switch (defaultTargetPlatform) {
+    TargetPlatform.macOS || TargetPlatform.linux => true,
+    _ => false,
+  };
 
   @override
   State<FileDropTarget> createState() => _FileDropTargetState();

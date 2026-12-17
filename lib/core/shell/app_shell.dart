@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:window_manager/window_manager.dart';
@@ -30,7 +31,8 @@ class _AppShellState extends ConsumerState<AppShell> {
       color: c.window,
       child: Column(
         children: [
-          const _TitleBar(),
+          // Elsewhere the window has the system's.
+          if (defaultTargetPlatform == TargetPlatform.macOS) const _TitleBar(),
           Expanded(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,

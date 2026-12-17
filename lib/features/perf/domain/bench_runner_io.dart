@@ -95,11 +95,18 @@ Future<String> exportTextFile({
   return dest;
 }
 
-/// Reveals a file in Finder (selected in its folder). If it isn't there,
-/// opens the nearest folder that is.
-Future<void> revealInFinder(String path) async {
+/// What [showInFolder] does, on a button.
+final showInFolderLabel = Platform.isMacOS
+    ? 'Show in Finder'
+    : 'Show in folder';
+
+/// Shows a file in the system's file manager: selected in its folder on
+/// macOS, its folder elsewhere. If it isn't there, opens the nearest folder
+/// that is.
+Future<void> showInFolder(String path) async {
   try {
-    if (File(path).existsSync() || Directory(path).existsSync()) {
+    if (Platform.isMacOS &&
+        FileSystemEntity.typeSync(path) != FileSystemEntityType.notFound) {
       await Process.run('/usr/bin/open', ['-R', path]);
       return;
     }
@@ -107,7 +114,9 @@ Future<void> revealInFinder(String path) async {
     while (!dir.existsSync() && dir.parent.path != dir.path) {
       dir = dir.parent;
     }
-    await Process.run('/usr/bin/open', [dir.path]);
+    await Process.run(Platform.isMacOS ? '/usr/bin/open' : 'xdg-open', [
+      dir.path,
+    ]);
   } catch (_) {}
 }
 

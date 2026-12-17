@@ -888,8 +888,8 @@ class _EmptyState extends StatelessWidget {
             filtered
                 ? 'Try a different search or filter.'
                 : 'Run a benchmark, then Save it to keep it here — or Import '
-                      '(or drop here) runs exported from ZML-Lab or a perf run '
-                      'file.',
+                      '${FileDropTarget.works ? '(or drop here) ' : ''}runs '
+                      'exported from ZML-Lab or a perf run file.',
             style: context.text.smallMuted,
           ),
         ],

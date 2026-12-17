@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/widgets.dart';
-import '../../perf/domain/bench_runner.dart' show revealInFinder;
+import '../../perf/domain/bench_runner.dart' show showInFolder;
 import '../../perf/domain/run_recorder.dart' show runFileExtension;
 import '../application/saved_benchmarks_providers.dart';
 import '../domain/saved_entry.dart';
@@ -70,7 +70,7 @@ class _ExportRunsButtonState extends State<ExportRunsButton> {
       }
       final bytes = single?.bytes ?? zipSavedFiles(files);
       await XFile.fromData(Uint8List.fromList(bytes)).saveTo(out);
-      await revealInFinder(out);
+      await showInFolder(out);
     } catch (e) {
       if (mounted) await _showFailed(context, e);
     } finally {

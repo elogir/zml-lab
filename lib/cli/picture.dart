@@ -5,7 +5,6 @@ import 'dart:ui' as ui;
 import 'package:cupertino_ui/cupertino_ui.dart'
     show DefaultCupertinoLocalizations;
 import 'package:flutter/widgets.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart' show DefaultMaterialLocalizations;
 
 import '../core/theme/app_theme.dart';
@@ -225,9 +224,8 @@ Future<Uint8List> drawOffscreen(
         ),
       ),
     );
-    // Nothing asks for frames without a screen, so they're made here: one
-    // starts the fonts loading, the rest settle the layout once they're in
-    // (charts measure themselves, then draw).
+    // Nothing asks for frames without a screen, so they're made here: charts
+    // measure themselves, then draw.
     var now = Duration.zero;
     Future<void> frames(int n) async {
       for (var i = 0; i < n; i++) {
@@ -239,9 +237,7 @@ Future<Uint8List> drawOffscreen(
       }
     }
 
-    await frames(3);
-    await GoogleFonts.pendingFonts();
-    await frames(4);
+    await frames(7);
     if (failed case final f?) {
       throw CliError("couldn't draw the picture: ${f.exception}");
     }
