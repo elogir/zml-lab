@@ -10,8 +10,6 @@ import 'package:zml_lab/core/providers/undo_queue.dart';
 import 'package:zml_lab/features/perf/domain/run_recorder.dart';
 import 'package:zml_lab/features/saved_benchmarks/application/saved_benchmarks_providers.dart';
 import 'package:zml_lab/features/saved_benchmarks/domain/saved_entry.dart';
-import 'package:zml_lab/models/machine.dart';
-import 'package:zml_lab/repositories/machine_repository.dart';
 import 'package:zml_lab/repositories/perf_report_repository.dart';
 
 /// The unsaved runs as the Saved benchmarks tab has them: apart from the
@@ -40,12 +38,12 @@ void main() {
   });
 
   /// Leaves run [id] unsaved, as a run of the Perf tab or the command does.
-  void leave(String id, {String? name, String host = '10.0.0.5'}) {
+  void leave(String id, {String? name}) {
     final lines = [
       {
         'type': 'meta', 'schema_version': 1, 't0_unix_us': 1, //
         'run_id': id, 'label': name ?? id,
-        'target': {'url': 'http://$host:8000/v1/'},
+        'target': {'url': 'http://10.0.0.5:8000/v1/'},
         'params': {'concurrency': 4},
       },
       {
@@ -104,21 +102,6 @@ void main() {
     File(unsavedRunPath('p-3')).writeAsStringSync('not a run');
     leave('p-4', name: 'fourth');
     await becomes(names, ['fourth', 'renamed']);
-  });
-
-  test('they go by the machine they ran on', () async {
-    await container
-        .read(machineRepositoryProvider)
-        .upsertMachine(
-          const Machine(id: 'm1', name: 'orion', address: '10.0.0.5'),
-        );
-    leave('p-1');
-    leave('p-2', host: '10.0.0.6');
-    await becomes(
-      () => [for (final e in container.read(unsavedEntriesProvider)) e.machine],
-      ['10.0.0.6', 'orion'],
-    );
-    expect(entry('p-1').report.endpoint, 'orion:8000');
   });
 
   test('saved, one joins the saved runs with its recording', () async {

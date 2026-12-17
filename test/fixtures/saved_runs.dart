@@ -5,7 +5,7 @@ import 'package:zml_lab/models/saved_benchmark.dart';
 PerfReport perfReport(
   String id, {
   String? name,
-  String machine = 'GB300-1',
+  String? hardware = '1x GB300',
   String model = '',
   int concurrency = 16,
   double tps = 1000,
@@ -15,8 +15,9 @@ PerfReport perfReport(
   id: id,
   name: name ?? id,
   jobName: id,
-  machineName: machine,
-  endpoint: '$machine:8000',
+  machineName: 'gpu-box',
+  endpoint: 'gpu-box:8000',
+  hardware: hardware,
   benchCommand: '',
   createdAt: createdAt ?? DateTime(2026, 10, 1),
   params: PerfParams(concurrency: concurrency, model: model),
@@ -58,7 +59,7 @@ PerfReport perfReport(
 /// A saved chat benchmark with just what the Saved benchmarks tab reads.
 SavedBenchmark chatBenchmark(
   String id, {
-  String machine = 'local',
+  String? hardware = 'M4 Max',
   String? model,
   int batch = 4,
   double tps = 200,
@@ -67,8 +68,9 @@ SavedBenchmark chatBenchmark(
 }) => SavedBenchmark(
   id: id,
   name: id,
-  endpoint: '$machine:8000',
-  machineName: machine,
+  endpoint: '127.0.0.1:8000',
+  machineName: '127.0.0.1',
+  hardware: hardware,
   prompt: 'hi',
   model: model,
   batchSize: batch,

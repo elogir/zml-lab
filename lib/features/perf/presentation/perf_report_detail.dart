@@ -149,7 +149,7 @@ class _DetailViewState extends ConsumerState<_DetailView> {
     ),
   ];
 
-  /// The run's name, where and when it ran, and its details.
+  /// The run's name, what it ran on and when, and its details.
   Widget _title(BuildContext context) {
     final c = context.colors;
     return Column(
@@ -179,11 +179,11 @@ class _DetailViewState extends ConsumerState<_DetailView> {
         const SizedBox(height: 2),
         Row(
           children: [
-            Icon(AppIcons.machines, size: 12, color: c.textFaint),
+            Icon(AppIcons.gpu, size: 12, color: c.textFaint),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
-                '${_report.machineName} ${_report.portLabel}',
+                PerfEntry(_report).hardwareLabel,
                 style: context.text.monoSmall,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -204,10 +204,7 @@ class _DetailViewState extends ConsumerState<_DetailView> {
             ],
           ],
         ),
-        RunDetailsSummary(
-          details: _report.details,
-          hardware: PerfEntry(_report).hardwareLabel,
-        ),
+        RunDetailsSummary(details: _report.details),
       ],
     );
   }

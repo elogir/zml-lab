@@ -114,10 +114,8 @@ String _yesNo(bool b) => b ? 'yes' : 'no';
 
 List<CompareFact> _facts(SavedKind kind) => switch (kind) {
   SavedKind.perf => [
-    CompareFact('Machine', (e) => e.machine),
-    CompareFact('Endpoint', (e) => (e as PerfEntry).report.endpoint),
-    CompareFact('Model', (e) => e.model.isEmpty ? '—' : e.model),
     CompareFact('Hardware', (e) => e.hardware ?? 'unknown'),
+    CompareFact('Model', (e) => e.model.isEmpty ? '—' : e.model),
     CompareFact('Concurrency', (e) => '${e.concurrency}'),
     CompareFact(
       'Duration',
@@ -145,17 +143,20 @@ List<CompareFact> _facts(SavedKind kind) => switch (kind) {
         final effort => effort,
       },
     ),
-    CompareFact('Warm-up', (e) => _yesNo((e as PerfEntry).report.params.warmup)),
+    CompareFact(
+      'Warm-up',
+      (e) => _yesNo((e as PerfEntry).report.params.warmup),
+    ),
     CompareFact(
       'Run',
       (e) => (e as PerfEntry).report.cancelled ? 'stopped early' : 'complete',
     ),
   ],
   SavedKind.chat => [
-    CompareFact('Machine', (e) => e.machine),
+    CompareFact('Hardware', (e) => e.hardware ?? 'unknown'),
+    // It may be somebody's API.
     CompareFact('Endpoint', (e) => (e as ChatEntry).benchmark.endpoint),
     CompareFact('Model', (e) => e.model.isEmpty ? '—' : e.model),
-    CompareFact('Hardware', (e) => e.hardware ?? '—'),
     CompareFact('Batch', (e) => '${e.concurrency}'),
     CompareFact(
       'Max tokens',
@@ -165,7 +166,10 @@ List<CompareFact> _facts(SavedKind kind) => switch (kind) {
       'Temperature',
       (e) => '${(e as ChatEntry).benchmark.temperature ?? 'server default'}',
     ),
-    CompareFact('Ignore EOS', (e) => _yesNo((e as ChatEntry).benchmark.ignoreEos)),
+    CompareFact(
+      'Ignore EOS',
+      (e) => _yesNo((e as ChatEntry).benchmark.ignoreEos),
+    ),
     CompareFact(
       'Reasoning effort',
       (e) => switch ((e as ChatEntry).benchmark.reasoningEffort) {

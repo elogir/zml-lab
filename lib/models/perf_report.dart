@@ -256,6 +256,12 @@ class PerfParams {
   /// Send one small chat request and wait for it before starting the load.
   final bool warmup;
 
+  /// What a run with these is called until somebody names it.
+  String get runLabel => [
+    if (model.isNotEmpty) model.split('/').last,
+    'c=$concurrency',
+  ].join(' · ');
+
   static const _unset = Object();
 
   PerfParams copyWith({
@@ -436,11 +442,6 @@ class PerfReport {
   /// The model as lists show it: [modelAlias], else what was sent.
   String get displayModel => modelAlias ?? params.model;
 
-  /// The port part of [endpoint] (`:8001`), shown after [machineName].
-  String get portLabel => endpoint.contains(':')
-      ? endpoint.substring(endpoint.lastIndexOf(':'))
-      : '';
-
   /// The details a person edits ([runMetaFields]).
   RunDetails get details => RunDetails(
     label: name,
@@ -476,22 +477,7 @@ class PerfReport {
     ),
   );
 
-  /// This report, listed under [machine] instead.
-  PerfReport onMachine(String machine) => _copy(
-    name: name,
-    machineName: machine,
-    endpoint: '$machine$portLabel',
-    modelAlias: modelAlias,
-    hardware: hardware,
-    serverVersion: serverVersion,
-    serverCommit: serverCommit,
-    tags: tags,
-    notes: notes,
-  );
-
   PerfReport _copy({
-    String? machineName,
-    String? endpoint,
     required String name,
     required String? modelAlias,
     required String? hardware,
@@ -503,8 +489,8 @@ class PerfReport {
     id: id,
     name: name,
     jobName: jobName,
-    machineName: machineName ?? this.machineName,
-    endpoint: endpoint ?? this.endpoint,
+    machineName: machineName,
+    endpoint: endpoint,
     benchCommand: benchCommand,
     modelAlias: modelAlias,
     hardware: hardware,

@@ -71,12 +71,6 @@ abstract class SavedBenchmark with _$SavedBenchmark {
           ? endpoint.substring(0, endpoint.lastIndexOf(':'))
           : endpoint);
 
-  /// The port part of [endpoint] (`:8001`), or the whole endpoint if it has no
-  /// colon — shown next to [machineLabel] so the machine isn't repeated.
-  String get portLabel => endpoint.contains(':')
-      ? endpoint.substring(endpoint.lastIndexOf(':'))
-      : endpoint;
-
   /// The model as lists show it: [modelAlias], else what was sent.
   String? get displayModel => modelAlias ?? model;
 

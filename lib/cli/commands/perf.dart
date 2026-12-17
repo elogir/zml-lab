@@ -282,12 +282,7 @@ class PerfCommand extends Command<int> {
   }
 
   String _name(ArgResults args, PerfReport r) =>
-      args.option('name') ??
-      [
-        if (r.params.model.isNotEmpty) modelLabel(r.params.model),
-        r.machineName,
-        'c=${r.params.concurrency}',
-      ].join(' · ');
+      args.option('name') ?? r.params.runLabel;
 
   /// Saves the run and writes its file, as asked. A run that isn't saved
   /// stays among the unsaved ones, under its name.

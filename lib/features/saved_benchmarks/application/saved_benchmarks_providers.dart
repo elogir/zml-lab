@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:collection/collection.dart';
+import 'package:collection/collection.dart' show ListEquality;
 import 'package:file_selector/file_selector.dart' show XFile;
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,14 +10,12 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/logging/app_log.dart';
 import '../../../core/providers/undo_queue.dart';
-import '../../../models/machine.dart';
 import '../../../models/perf_report.dart';
 import '../../../models/run_meta.dart';
 import '../../../models/saved_benchmark.dart';
 import '../../../models/settings.dart' show SavedView;
 import '../../../repositories/perf_report_repository.dart';
 import '../../../repositories/saved_benchmark_repository.dart';
-import '../../machines/application/machines_providers.dart';
 import '../../perf/domain/run_recorder.dart';
 import '../../perf/domain/run_report.dart';
 import '../../settings/application/settings_controller.dart';
@@ -124,21 +122,11 @@ Future<PerfReport?> _reportOf(UnsavedRunFile file) async {
 
 /// The perf runs that weren't saved, newest first, as they're read.
 @riverpod
-List<SavedEntry> unsavedEntries(Ref ref) {
-  final machines = ref.watch(machinesStreamProvider).value ?? const [];
-  return [
-    for (final file in ref.watch(unsavedFilesProvider))
-      if (ref.watch(unsavedReportProvider(file)).value case final report?)
-        PerfEntry(_onMachine(report, machines), unsaved: true),
-  ];
-}
-
-/// [report], listed under the one of [machines] it ran on as the Perf tab
-/// does: its recording only has the address.
-PerfReport _onMachine(PerfReport report, List<Machine> machines) {
-  final machine = machines.firstWhereOrNull((m) => m.isAt(report.machineName));
-  return machine == null ? report : report.onMachine(machine.name);
-}
+List<SavedEntry> unsavedEntries(Ref ref) => [
+  for (final file in ref.watch(unsavedFilesProvider))
+    if (ref.watch(unsavedReportProvider(file)).value case final report?)
+      PerfEntry(report, unsaved: true),
+];
 
 /// What the Saved benchmarks tab shows, before its filters.
 @riverpod
@@ -178,13 +166,14 @@ class SavedBrowser extends _$SavedBrowser {
 
   void setKind(SavedKind? kind) => state = state.copyWith(kind: kind);
 
-  void setMachine(String? machine) => state = state.copyWith(machine: machine);
+  void setHardware(String? hardware) =>
+      state = state.copyWith(hardware: hardware);
 
   void setModel(String? model) => state = state.copyWith(model: model);
 
-  /// Back to every kind, machine and model (the search box has its own ×).
+  /// Back to every kind, hardware and model (the search box has its own ×).
   void clearFilters() =>
-      state = state.copyWith(kind: null, machine: null, model: null);
+      state = state.copyWith(kind: null, hardware: null, model: null);
 
   void sort(SavedSortKey key, {required bool descending}) =>
       state = state.copyWith(sortKey: key, descending: descending);

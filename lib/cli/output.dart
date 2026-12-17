@@ -163,17 +163,12 @@ List<String> runText(
 /// A chart this wide reads well; wider only stretches it.
 const _widestChart = 110;
 
-List<String> _title(
-  SavedEntry e,
-  String where,
-  List<String> more,
-  TermStyle s,
-) {
+List<String> _title(SavedEntry e, List<String> more, TermStyle s) {
   return [
     s.bold(e.name),
     s.dim(
       [
-        where,
+        e.hardwareLabel,
         if (e.model.isNotEmpty) modelLabel(e.model),
         ...more,
         formatDay(e.createdAt),
@@ -182,15 +177,13 @@ List<String> _title(
   ];
 }
 
-/// What was typed for a run: what it ran on, its server and tags, then its
-/// notes, whole.
-List<String> _details(String? hardware, RunDetails d, TermStyle s) {
+/// What else was typed for a run: its server and tags, then its notes, whole.
+List<String> _details(RunDetails d, TermStyle s) {
   final server = [
     if (d.serverVersion.isNotEmpty) d.serverVersion,
     if (d.serverCommit.isNotEmpty) '@ ${d.serverCommit}',
   ].join(' ');
   final line = [
-    ?hardware,
     if (server.isNotEmpty) server,
     ...d.tags.map((t) => '#$t'),
   ].join(' · ');
@@ -201,14 +194,14 @@ List<String> _perfText(PerfEntry e, PerfReport r, int? width, TermStyle s) {
   final p = r.params;
   final chartWidth = math.min(width ?? 0, _widestChart);
   return [
-    ..._title(e, r.endpoint, [
+    ..._title(e, [
       '${p.sequenceType} prompts',
       'turns ${p.mode}',
       if (p.maxCompletionTokens != null) 'max ${p.maxCompletionTokens} tok',
       if (p.ignoreEos) 'ignore EOS',
       if (p.reasoningEffort.isNotEmpty) 'reasoning ${p.reasoningEffort}',
     ], s),
-    ..._details(e.hardwareLabel, r.details, s),
+    ..._details(r.details, s),
     '',
     [
       '${s.headline(r.tokensPerSecond.toStringAsFixed(1))} tok/s',
@@ -307,13 +300,13 @@ List<String> _chatText(ChatEntry e, SavedBenchmark b, int? width, TermStyle s) {
   final prompt = b.prompt.replaceAll(RegExp(r'\s+'), ' ').trim();
   final room = math.max(20, (width ?? 100) - 2);
   return [
-    ..._title(e, b.endpoint, [
+    ..._title(e, [
       'batch ${b.batchSize}',
       if (b.maxTokens != null) 'max ${b.maxTokens} tok',
       if (b.ignoreEos) 'ignore EOS',
       if (b.reasoningEffort.isNotEmpty) 'reasoning ${b.reasoningEffort}',
     ], s),
-    ..._details(e.hardware, b.details, s),
+    ..._details(b.details, s),
     '${s.green('>')} '
         '${prompt.length > room ? '${prompt.substring(0, room - 1)}…' : prompt}',
     '',

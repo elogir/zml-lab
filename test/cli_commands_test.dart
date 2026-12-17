@@ -53,7 +53,7 @@ void main() {
     PerfEntry(
       perfReport(
         'local llama',
-        machine: 'local',
+        hardware: 'M4 Max',
         model: '/Users/me/models/Llama-3.1-8B',
         tps: 500,
         createdAt: DateTime(2026, 10, 2),
@@ -68,7 +68,7 @@ void main() {
 
     test('filters and sorting leave a run its number', () {
       expect(numbers(listedRuns(runs)), [1, 2, 3]);
-      expect(numbers(listedRuns(runs, machine: 'gb')), [2]);
+      expect(numbers(listedRuns(runs, hardware: 'gb')), [2]);
       expect(numbers(listedRuns(runs, model: 'QWEN')), [1, 2]);
       expect(numbers(listedRuns(runs, limit: 2)), [1, 2]);
       expect(
@@ -88,13 +88,13 @@ void main() {
 
     test('the table', () {
       expect(runsTable(listedRuns(runs), now: DateTime(2026, 12)), [
-        '#  name            kind  machine  model           c   tok/s    ttft'
+        '#  name            kind  hardware  model           c   tok/s    ttft'
             '  time  when',
-        '1  chat run        chat  local    Qwen/Qwen3-8B   4   200.0  100 ms'
+        '1  chat run        chat  M4 Max    Qwen/Qwen3-8B   4   200.0  100 ms'
             '   2 s  Oct 4',
-        '2  gb300 qwen c64  perf  GB300-1  Qwen/Qwen3-8B  64  3000.0  400 ms'
+        '2  gb300 qwen c64  perf  1x GB300  Qwen/Qwen3-8B  64  3000.0  400 ms'
             '  30 s  Oct 3',
-        '3  local llama     perf  local    Llama-3.1-8B   16   500.0       –'
+        '3  local llama     perf  M4 Max    Llama-3.1-8B   16   500.0       –'
             '  30 s  Oct 2',
       ]);
     });
@@ -319,7 +319,7 @@ void main() {
 
     test('what\'s shared is said once, the rest against the first', () {
       final lines = compareText(compared);
-      expect(lines.first, startsWith('Same in all: machine GB300-1 · '));
+      expect(lines.first, startsWith('Same in all: hardware 1x GB300 · '));
       expect(lines.first, isNot(contains('concurrency')));
       expect(
         lines.where((l) => !l.startsWith('Same') && l.isNotEmpty).take(4),
@@ -464,9 +464,8 @@ void main() {
   test('a report as text', () {
     final lines = runText(runs[1], width: 80);
     expect(lines[0], 'gb300 qwen c64');
-    expect(lines[1], contains('GB300-1:8000 · Qwen/Qwen3-8B'));
-    expect(lines[2], 'unknown hardware');
-    expect(lines[4], startsWith('3000.0 tok/s  ·  3.30 req/s'));
+    expect(lines[1], startsWith('1x GB300 · Qwen/Qwen3-8B · '));
+    expect(lines[3], startsWith('3000.0 tok/s  ·  3.30 req/s'));
     expect(lines, contains(startsWith('Time to first token (ms)')));
     expect(lines, contains('Requests in flight'));
     // Nothing for a terminal in what may go to a file.
@@ -482,7 +481,10 @@ void main() {
       PerfEntry(perfReport('run').withDetails(details)),
       ChatEntry(chat),
     ]) {
-      expect(runText(entry), containsAllInOrder(['GB300', notes]));
+      expect(
+        runText(entry),
+        containsAllInOrder([startsWith('GB300 · '), notes]),
+      );
     }
   });
 

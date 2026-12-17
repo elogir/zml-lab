@@ -177,15 +177,15 @@ class _DetailViewState extends ConsumerState<_DetailView> {
                           const SizedBox(height: 4),
                           Row(
                             children: [
-                              Icon(
-                                AppIcons.machines,
-                                size: 12,
-                                color: c.textFaint,
-                              ),
+                              Icon(AppIcons.gpu, size: 12, color: c.textFaint),
                               const SizedBox(width: 5),
-                              Text(
-                                '${b.machineLabel} ${b.portLabel}',
-                                style: context.text.monoSmall,
+                              Flexible(
+                                child: Text(
+                                  ChatEntry(b).hardwareLabel,
+                                  style: context.text.monoSmall,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                               const SizedBox(width: AppSpacing.md),
                               Text(

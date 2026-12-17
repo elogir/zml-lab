@@ -132,7 +132,6 @@ class _BenchmarkToolScreenState extends ConsumerState<BenchmarkToolScreen> {
         : PerfView(
             jobId: _adhocJobId,
             jobName: endpoint,
-            jobDescription: '',
             machineName: machineName,
             host: host,
             port: port,

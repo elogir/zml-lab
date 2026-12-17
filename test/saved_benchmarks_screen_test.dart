@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zml_lab/core/theme/app_theme.dart';
 import 'package:zml_lab/core/util/snapshot.dart';
 import 'package:zml_lab/core/widgets/widgets.dart';
-import 'package:zml_lab/features/machines/application/machines_providers.dart';
 import 'package:zml_lab/features/perf/domain/run_recorder_types.dart';
 import 'package:zml_lab/features/saved_benchmarks/application/saved_benchmarks_providers.dart';
 import 'package:zml_lab/features/saved_benchmarks/presentation/saved_benchmarks_screen.dart';
@@ -56,7 +55,7 @@ void main() {
     ),
     perfReport(
       'local llama',
-      machine: 'local',
+      hardware: 'M4 Max',
       model: '/Users/me/models/Llama-3.1-8B',
       tps: 500,
       ttftP50: 90,
@@ -85,7 +84,6 @@ void main() {
             (ref) => Stream.value(chats),
           ),
           savedBrowserProvider.overrideWith(browser),
-          machinesStreamProvider.overrideWith((ref) => Stream.value(const [])),
           unsavedFilesProvider.overrideWith(
             () => _Unsaved([
               for (final name in unsaved)
@@ -128,9 +126,10 @@ void main() {
     expect(find.text('chat run'), findsOneWidget);
     expect(find.text('3 runs'), findsOneWidget);
 
-    await tester.tap(find.text('Any machine'));
+    await tester.tap(find.text('Any hardware'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('local').last);
+    // In the menu: the cards say it too.
+    await tester.tap(find.text('M4 Max').first);
     await tester.pumpAndSettle();
     expect(find.text('gb300 qwen c64'), findsNothing);
     expect(find.text('local llama'), findsOneWidget);

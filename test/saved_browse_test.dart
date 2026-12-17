@@ -32,15 +32,22 @@ void main() {
     PerfEntry(
       perfReport(
         'llama-local',
-        machine: 'local',
+        hardware: 'M4 Max',
         model: '/Users/me/models/Llama-3.1-8B',
         tps: 500,
         ttftP50: 90,
         createdAt: DateTime(2026, 10, 2),
       ),
     ),
-    // No TTFT row, no model.
-    PerfEntry(perfReport('bare', tps: 800, createdAt: DateTime(2026, 10, 1))),
+    // No TTFT row, no model, no hardware.
+    PerfEntry(
+      perfReport(
+        'bare',
+        hardware: null,
+        tps: 800,
+        createdAt: DateTime(2026, 10, 1),
+      ),
+    ),
     ChatEntry(
       chatBenchmark(
         'chat',
@@ -61,13 +68,16 @@ void main() {
       ]);
     });
 
-    test('kind, machine and model narrow together', () {
+    test('kind, hardware and model narrow together', () {
       expect(ids(const SavedBrowse(kind: SavedKind.perf)), [
         'qwen-c64',
         'llama-local',
         'bare',
       ]);
-      expect(ids(const SavedBrowse(machine: 'local')), ['chat', 'llama-local']);
+      expect(ids(const SavedBrowse(hardware: 'M4 Max')), [
+        'chat',
+        'llama-local',
+      ]);
       expect(ids(const SavedBrowse(model: 'Qwen/Qwen3-8B')), [
         'chat',
         'qwen-c64',
@@ -127,7 +137,10 @@ void main() {
   });
 
   test('facets count each value, most common first, empties left out', () {
-    expect(facet(entries, (e) => e.machine), [('GB300-1', 2), ('local', 2)]);
+    expect(facet(entries, (e) => e.hardware ?? ''), [
+      ('M4 Max', 2),
+      ('1x GB300', 1),
+    ]);
     expect(facet(entries, (e) => e.model), [
       ('Qwen/Qwen3-8B', 2),
       ('/Users/me/models/Llama-3.1-8B', 1),
@@ -195,9 +208,7 @@ void main() {
     final browser = container.read(savedBrowserProvider.notifier);
     Set<String> picked() => container.read(savedBrowserProvider).selected;
     // As the tab lays them out: perf reports above the chat benchmark.
-    final order = [
-      for (final e in const SavedBrowse().layout(entries)) e.id,
-    ];
+    final order = [for (final e in const SavedBrowse().layout(entries)) e.id];
     expect(order, ['qwen-c64', 'llama-local', 'bare', 'chat']);
 
     // Without an anchor yet, Shift just flips the run.
@@ -305,7 +316,7 @@ void main() {
     addTearDown(db.close);
     final reports = DriftPerfReportRepository(db);
     const sent = '/Users/me/models/Llama-3.1-8B';
-    final original = perfReport('p1', model: sent, tps: 1234);
+    final original = perfReport('p1', hardware: null, model: sent, tps: 1234);
     const details = RunDetails(
       label: 'llama c16',
       model: 'Llama 3.1 8B',
@@ -323,11 +334,18 @@ void main() {
     expect(back.details.toMeta(), details.toMeta());
     final entry = PerfEntry(back);
     expect(
-      [entry.name, entry.machine, entry.model],
-      ['llama c16', 'GB300-1', 'Llama 3.1 8B'],
+      [entry.name, entry.hardware, entry.model],
+      ['llama c16', '4× GB300', 'Llama 3.1 8B'],
     );
     // Search still finds what was sent, and every detail.
-    for (final q in ['Llama-3.1-8B', '4× GB300', '1a2b3c', 'fp8', 'flash']) {
+    for (final q in [
+      'Llama-3.1-8B',
+      'gpu-box',
+      '4× GB300',
+      '1a2b3c',
+      'fp8',
+      'flash',
+    ]) {
       expect(entry.matches(q), isTrue, reason: q);
     }
     // Compared, it ran on what was typed; unknown when nothing was.

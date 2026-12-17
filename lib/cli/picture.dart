@@ -17,7 +17,6 @@ import '../features/saved_benchmarks/domain/saved_entry.dart';
 import '../features/saved_benchmarks/presentation/compare_view.dart';
 import '../features/saved_benchmarks/presentation/run_details_summary.dart';
 import '../features/saved_benchmarks/presentation/run_notes.dart';
-import '../models/run_meta.dart';
 import 'cli_error.dart';
 
 /// [entry] as a PNG: its title, then what the app shows of it — a perf run's
@@ -95,9 +94,9 @@ class _RunPicture extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final e = entry;
-    final (String where, RunDetails details) = switch (e) {
-      PerfEntry(:final report) => (report.endpoint, report.details),
-      ChatEntry(:final benchmark) => (benchmark.endpoint, benchmark.details),
+    final details = switch (e) {
+      PerfEntry(:final report) => report.details,
+      ChatEntry(:final benchmark) => benchmark.details,
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -107,16 +106,13 @@ class _RunPicture extends StatelessWidget {
         const SizedBox(height: AppSpacing.xs),
         Text(
           [
-            where,
+            e.hardwareLabel,
             if (e.model.isNotEmpty) modelLabel(e.model),
             formatDay(e.createdAt),
           ].join('  ·  '),
           style: context.text.monoSmall,
         ),
-        RunDetailsSummary(
-          details: details,
-          hardware: e is PerfEntry ? e.hardwareLabel : null,
-        ),
+        RunDetailsSummary(details: details),
         const SizedBox(height: AppSpacing.lg),
         ...switch (e) {
           PerfEntry(:final report) => [

@@ -28,7 +28,6 @@ sealed class SavedEntry {
   SavedKind get kind;
   String get id;
   String get name;
-  String get machine;
 
   /// The model as shown: the alias given afterwards, else the one the
   /// requests named; empty when neither.
@@ -37,6 +36,10 @@ sealed class SavedEntry {
   /// What it ran on, as given or corrected in its details, else the chips
   /// zml-smi saw (`4× NVIDIA GB300`); null when neither is known.
   String? get hardware;
+
+  /// [hardware] as shown: a run's numbers are about it, so not knowing it is
+  /// said too.
+  String get hardwareLabel => hardware ?? 'unknown hardware';
   DateTime get createdAt;
 
   /// Requests in flight at once: the perf run's concurrency, the chat
@@ -57,7 +60,7 @@ sealed class SavedEntry {
   Iterable<String?> get searchFields;
 
   bool matches(String query) =>
-      matchesSearch(query, [name, machine, model, ...searchFields]);
+      matchesSearch(query, [name, hardware, model, ...searchFields]);
 }
 
 class PerfEntry extends SavedEntry {
@@ -75,8 +78,6 @@ class PerfEntry extends SavedEntry {
   @override
   String get name => report.name;
   @override
-  String get machine => report.machineName;
-  @override
   String get model => report.displayModel;
   @override
   DateTime get createdAt => report.createdAt;
@@ -91,9 +92,6 @@ class PerfEntry extends SavedEntry {
 
   @override
   String? get hardware => report.hardware ?? _chips;
-
-  /// [hardware] where it's always said, as a perf run's numbers are about it.
-  String get hardwareLabel => hardware ?? 'unknown hardware';
 
   String? get _chips => report.chips.isEmpty
       ? null
@@ -124,8 +122,6 @@ class ChatEntry extends SavedEntry {
   String get id => benchmark.id;
   @override
   String get name => benchmark.name;
-  @override
-  String get machine => benchmark.machineLabel;
   @override
   String get model => benchmark.displayModel ?? '';
   @override
@@ -162,7 +158,7 @@ String modelLabel(String model) {
 enum SavedSortKey {
   date,
   name,
-  machine,
+  hardware,
   model,
   concurrency,
   throughput,
@@ -181,7 +177,7 @@ class SavedBrowse {
     this.place = SavedPlace.saved,
     this.query = '',
     this.kind,
-    this.machine,
+    this.hardware,
     this.model,
     this.sortKey = SavedSortKey.date,
     this.descending = true,
@@ -195,8 +191,8 @@ class SavedBrowse {
   /// Null = both kinds.
   final SavedKind? kind;
 
-  /// Null = any machine.
-  final String? machine;
+  /// Null = any hardware.
+  final String? hardware;
 
   /// Null = any model.
   final String? model;
@@ -205,11 +201,11 @@ class SavedBrowse {
   final SavedView view;
 
   /// Ids of the runs picked for Compare / Delete. Kept while the filters
-  /// change, so runs from different machines can be picked together.
+  /// change, so runs on different hardware can be picked together.
   final Set<String> selected;
 
   /// Whether a filter narrows the list (the search box aside).
-  bool get narrowed => kind != null || machine != null || model != null;
+  bool get narrowed => kind != null || hardware != null || model != null;
 
   /// Whether anything narrows the list, the search box included.
   bool get filtered => narrowed || query.trim().isNotEmpty;
@@ -219,7 +215,7 @@ class SavedBrowse {
   SavedBrowse copyWith({
     String? query,
     Object? kind = _unset,
-    Object? machine = _unset,
+    Object? hardware = _unset,
     Object? model = _unset,
     SavedSortKey? sortKey,
     bool? descending,
@@ -229,7 +225,7 @@ class SavedBrowse {
     place: place,
     query: query ?? this.query,
     kind: identical(kind, _unset) ? this.kind : kind as SavedKind?,
-    machine: identical(machine, _unset) ? this.machine : machine as String?,
+    hardware: identical(hardware, _unset) ? this.hardware : hardware as String?,
     model: identical(model, _unset) ? this.model : model as String?,
     sortKey: sortKey ?? this.sortKey,
     descending: descending ?? this.descending,
@@ -239,7 +235,7 @@ class SavedBrowse {
 
   bool accepts(SavedEntry e) =>
       (kind == null || e.kind == kind) &&
-      (machine == null || e.machine == machine) &&
+      (hardware == null || e.hardware == hardware) &&
       (model == null || e.model == model) &&
       e.matches(query.trim());
 
@@ -268,9 +264,9 @@ class SavedBrowse {
         : switch (sortKey) {
             SavedSortKey.date => a.createdAt.compareTo(b.createdAt),
             SavedSortKey.name => compareAsciiLowerCaseNatural(a.name, b.name),
-            SavedSortKey.machine => compareAsciiLowerCaseNatural(
-              a.machine,
-              b.machine,
+            SavedSortKey.hardware => compareAsciiLowerCaseNatural(
+              a.hardware!,
+              b.hardware!,
             ),
             SavedSortKey.model => compareAsciiLowerCaseNatural(
               modelLabel(a.model),
@@ -286,6 +282,7 @@ class SavedBrowse {
   }
 
   bool _missing(SavedEntry e) => switch (sortKey) {
+    SavedSortKey.hardware => e.hardware == null,
     SavedSortKey.model => e.model.isEmpty,
     SavedSortKey.ttft => e.ttftMs == null,
     _ => false,

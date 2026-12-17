@@ -308,7 +308,7 @@ class _FilterBar extends ConsumerWidget {
     (SavedSortKey.throughput, true, 'Fastest first'),
     (SavedSortKey.ttft, false, 'Lowest TTFT first'),
     (SavedSortKey.name, false, 'Name'),
-    (SavedSortKey.machine, false, 'Machine'),
+    (SavedSortKey.hardware, false, 'Hardware'),
     (SavedSortKey.model, false, 'Model'),
     (SavedSortKey.concurrency, false, 'Concurrency'),
   ];
@@ -324,7 +324,7 @@ class _FilterBar extends ConsumerWidget {
             for (final e in all)
               if (e.kind == browse.kind) e,
           ];
-    final machines = facet(ofKind, (e) => e.machine);
+    final hardware = facet(ofKind, (e) => e.hardware ?? '');
     final models = facet(ofKind, (e) => e.model);
     final sort = (browse.sortKey, browse.descending);
     final sortLabel =
@@ -348,11 +348,11 @@ class _FilterBar extends ConsumerWidget {
             onChanged: browser.setKind,
           ),
         _FacetMenu(
-          noun: 'machine',
-          icon: AppIcons.machines,
-          values: machines,
-          value: browse.machine,
-          onSelected: browser.setMachine,
+          noun: 'hardware',
+          icon: AppIcons.gpu,
+          values: hardware,
+          value: browse.hardware,
+          onSelected: browser.setHardware,
         ),
         _FacetMenu(
           noun: 'model',
@@ -411,7 +411,7 @@ class _FilterBar extends ConsumerWidget {
             Expanded(
               child: AppSearchField(
                 key: ValueKey(browse.place),
-                hintText: 'Search names, machines, models, tags, notes',
+                hintText: 'Search names, hardware, models, tags, notes',
                 initialValue: browse.query,
                 onChanged: browser.setQuery,
               ),
@@ -714,7 +714,7 @@ class _PerfReportCard extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           _Where(
-            machine: r.endpoint,
+            hardware: entry.hardwareLabel,
             model: entry.model,
             trailing: 'c ${r.params.concurrency}',
           ),
@@ -788,7 +788,7 @@ class _BenchmarkCard extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           _Where(
-            machine: '${b.machineLabel} ${b.portLabel}',
+            hardware: entry.hardwareLabel,
             model: entry.model,
             trailing: 'batch ${b.batchSize}',
           ),
@@ -827,16 +827,16 @@ class _BenchmarkCard extends ConsumerWidget {
   }
 }
 
-/// A card's second line: where it ran, the model (when known), and the
+/// A card's second line: what it ran on, the model (when known), and the
 /// load ([trailing]).
 class _Where extends StatelessWidget {
   const _Where({
-    required this.machine,
+    required this.hardware,
     required this.model,
     required this.trailing,
   });
 
-  final String machine;
+  final String hardware;
   final String model;
   final String trailing;
 
@@ -845,11 +845,11 @@ class _Where extends StatelessWidget {
     final c = context.colors;
     return Row(
       children: [
-        Icon(AppIcons.machines, size: 12, color: c.textFaint),
+        Icon(AppIcons.gpu, size: 12, color: c.textFaint),
         const SizedBox(width: 5),
         Flexible(
           child: Text(
-            machine,
+            hardware,
             style: context.text.monoSmall,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,

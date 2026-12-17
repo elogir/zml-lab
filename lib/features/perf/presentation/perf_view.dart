@@ -30,7 +30,6 @@ class PerfView extends ConsumerStatefulWidget {
     super.key,
     required this.jobId,
     required this.jobName,
-    required this.jobDescription,
     required this.machineName,
     required this.host,
     required this.port,
@@ -39,7 +38,6 @@ class PerfView extends ConsumerStatefulWidget {
 
   final String jobId;
   final String jobName;
-  final String jobDescription;
   final String machineName;
   final String host;
   final int port;
@@ -148,13 +146,12 @@ class _PerfViewState extends ConsumerState<PerfView> {
   }
 
   Future<void> _save() async {
-    final description = widget.jobDescription.trim();
+    final report = ref.read(perfControllerProvider(widget.jobId)).report;
+    if (report == null) return;
     final saved = await showSaveRunDialog(
       context,
       title: 'Save perf report',
-      defaultName: description.isEmpty
-          ? widget.jobName
-          : '${widget.jobName} · $description',
+      defaultName: report.params.runLabel,
     );
     if (saved == null || !mounted) return;
     await _controller.saveReport(saved.name, notes: saved.notes);

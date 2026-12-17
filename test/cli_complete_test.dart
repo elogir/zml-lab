@@ -43,7 +43,7 @@ void main() {
       perfReport('1', name: 'llmd fp8', model: 'Qwen/Qwen3-8B', tps: 2091),
     ),
     PerfEntry(perfReport('2', name: 'tpu')),
-    PerfEntry(perfReport('3', name: 'tpu', machine: 'local')),
+    PerfEntry(perfReport('3', name: 'tpu', hardware: 'M4 Max')),
   ];
 
   /// The values offered after [line], whose end is the cursor.
@@ -101,8 +101,13 @@ void main() {
     expect(await tab('ls --sort '), contains('throughput'));
     expect(await tab('ls -s '), contains('throughput'));
     expect(await tab('ls --sort=th'), contains('--sort=throughput'));
-    expect(await tab('ls --machine '), ['GB300-1', 'local']);
-    expect(await tab('edit 1 --hardware '), ['4× GB300']);
+    for (final option in ['ls', 'edit 1']) {
+      expect(await tab('$option --hardware '), [
+        '4× GB300',
+        '1x GB300',
+        'M4 Max',
+      ]);
+    }
     expect(await tab('perf --concurrency '), isEmpty);
     expect(await tab('show --png '), [
       'a.jsonl.gz', 'b.zip', 'more/', //

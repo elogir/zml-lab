@@ -13,7 +13,7 @@ import 'saved_benchmarks_screen.dart';
 String sortColumnLabel(SavedSortKey key) => switch (key) {
   SavedSortKey.date => 'Saved',
   SavedSortKey.name => 'Name',
-  SavedSortKey.machine => 'Machine',
+  SavedSortKey.hardware => 'Hardware',
   SavedSortKey.model => 'Model',
   SavedSortKey.concurrency => 'Concurrency',
   SavedSortKey.throughput => 'tok/s',
@@ -52,12 +52,12 @@ class SavedTable extends ConsumerWidget {
   final List<SavedEntry> entries;
 
   /// The columns that fit [width], the least telling dropped first, so the
-  /// name and machine keep ~200 px between them.
+  /// name and hardware keep ~200 px between them.
   List<_Column> _columns(double width, SavedPlace place) {
     final perf = kind == SavedKind.perf;
     return [
       const _Column(SavedSortKey.name, 'Name', flex: 3),
-      const _Column(SavedSortKey.machine, 'Machine', flex: 2),
+      const _Column(SavedSortKey.hardware, 'Hardware', flex: 2),
       if (width >= 740) const _Column(SavedSortKey.model, 'Model', flex: 2),
       _Column(SavedSortKey.concurrency, perf ? 'Conc.' : 'Batch', width: 76),
       _Column(SavedSortKey.throughput, perf ? 'tok/s' : 'tok/s agg', width: 96),
@@ -274,7 +274,10 @@ class _Row extends ConsumerWidget {
           ),
         ],
       ),
-      SavedSortKey.machine => text(e.machine, mono),
+      SavedSortKey.hardware => switch (e.hardware) {
+        final hardware? => text(hardware, mono),
+        null => text('unknown', faint),
+      },
       SavedSortKey.model =>
         e.model.isEmpty ? text('—', faint) : text(modelLabel(e.model), mono),
       SavedSortKey.concurrency => text('${e.concurrency}', mono),

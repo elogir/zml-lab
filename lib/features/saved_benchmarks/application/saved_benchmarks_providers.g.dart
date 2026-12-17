@@ -346,7 +346,7 @@ final class UnsavedEntriesProvider
   }
 }
 
-String _$unsavedEntriesHash() => r'924e11cba73fe02ea58673c3f4cc3e830478d656';
+String _$unsavedEntriesHash() => r'bd0da8eb8fbc2a911dde9cee261bdd7818475960';
 
 /// What the Saved benchmarks tab shows, before its filters.
 
@@ -438,7 +438,7 @@ final class SavedBrowserProvider
   }
 }
 
-String _$savedBrowserHash() => r'f522255b023c98fefc572466f43333f425229963';
+String _$savedBrowserHash() => r'cd205f6b1380d538cb5dbe52d90ffbc48866030d';
 
 /// The Saved benchmarks tab's filters, sort, view and selection — kept
 /// while you're on other tabs, and the view across launches.

@@ -20,7 +20,7 @@ class LsCommand extends Command<int> {
         allowed: [for (final k in SavedKind.values) k.name],
         help: 'Only perf reports, or only chat benchmarks.',
       )
-      ..addOption('machine', help: 'Only machines with this in their name.')
+      ..addOption('hardware', help: 'Only runs on hardware with this in it.')
       ..addOption('model', help: 'Only models with this in their name.')
       ..addOption(
         'sort',
@@ -81,7 +81,7 @@ class LsCommand extends Command<int> {
         sortKey: key,
         descending: key.descendingFirst != args.flag('reverse'),
       ),
-      machine: args.option('machine'),
+      hardware: args.option('hardware'),
       model: args.option('model'),
       limit: limit,
     );
@@ -126,7 +126,7 @@ class LsCommand extends Command<int> {
 List<(int number, SavedEntry)> listedRuns(
   List<SavedEntry> runs, {
   SavedBrowse browse = const SavedBrowse(),
-  String? machine,
+  String? hardware,
   String? model,
   int? limit,
 }) {
@@ -134,7 +134,7 @@ List<(int number, SavedEntry)> listedRuns(
       part == null || text.toLowerCase().contains(part.toLowerCase());
   final shown = browse.apply([
     for (final e in runs)
-      if (has(machine, e.machine) && has(model, e.model)) e,
+      if (has(hardware, e.hardware ?? '') && has(model, e.model)) e,
   ]);
   final numbers = {for (final (i, e) in runs.indexed) e: i + 1};
   return [
@@ -154,7 +154,7 @@ List<String> runsTable(
     TermColumn('#', right: true, paint: style.bold),
     const TermColumn('name', shrinks: true),
     TermColumn('kind', paint: style.dim),
-    const TermColumn('machine', shrinks: true),
+    const TermColumn('hardware', shrinks: true),
     const TermColumn('model', shrinks: true),
     const TermColumn('c', right: true),
     TermColumn('tok/s', right: true, paint: style.green),
@@ -168,7 +168,7 @@ List<String> runsTable(
         '$mark$n',
         e.name,
         e.kind.name,
-        e.machine,
+        e.hardware ?? 'unknown',
         e.model.isEmpty ? '–' : modelLabel(e.model),
         '${e.concurrency}',
         e.throughput.toStringAsFixed(1),
@@ -187,7 +187,6 @@ Map<String, Object?> runJson(Object number, SavedEntry e) => {
   'id': e.id,
   'kind': e.kind.name,
   'name': e.name,
-  'machine': e.machine,
   'model': e.model,
   'hardware': e.hardware,
   'concurrency': e.concurrency,

@@ -471,10 +471,7 @@ class PerfController extends _$PerfController {
     return {
       'schema_version': runSchemaVersion,
       'run_id': report.id,
-      'label': [
-        if (p.model.isNotEmpty) p.model.split('/').last,
-        'c=${p.concurrency}',
-      ].join(' · '),
+      'label': p.runLabel,
       'started_at': _startedAt?.toIso8601String(),
       'ended_at': DateTime.now().toUtc().toIso8601String(),
       'cancelled': report.cancelled,

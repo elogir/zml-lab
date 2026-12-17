@@ -37,7 +37,6 @@ void main() {
                     builder: (context) => const PerfView(
                       jobId: 'layout',
                       jobName: 'x',
-                      jobDescription: '',
                       machineName: 'local',
                       host: '127.0.0.1',
                       port: 8000,

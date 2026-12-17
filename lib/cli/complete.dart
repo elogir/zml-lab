@@ -159,7 +159,6 @@ Future<List<Completion>> _values(
   ];
   return switch (option.name) {
     'png' || 'output' || 'dataset' => _paths(typed, (_) => true),
-    'machine' => among((e) => e.machine),
     'model' => among((e) => e.model),
     // The machines' first: they say it the way the next run will.
     'hardware' => {
