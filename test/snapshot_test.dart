@@ -1,11 +1,9 @@
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zml_lab/core/theme/app_theme.dart';
-import 'package:zml_lab/core/util/image_clipboard.dart';
 import 'package:zml_lab/core/util/snapshot.dart';
 import 'package:zml_lab/core/widgets/widgets.dart';
 
@@ -153,26 +151,4 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(find.text('Copy graphs'), findsOneWidget);
   });
-
-  testWidgets(
-    'a PNG is handed to the pasteboard plugin',
-    (tester) async {
-      // The plugin's native side isn't there in a test: stand in for it.
-      const channel = MethodChannel('pasteboard');
-      final calls = <MethodCall>[];
-      final messenger = tester.binding.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(channel, (call) async {
-        calls.add(call);
-        return null;
-      });
-      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-
-      final png = Uint8List.fromList([137, 80, 78, 71]);
-      await copyPngToClipboard(png);
-      expect(calls.single.method, 'writeImage');
-      expect(calls.single.arguments, png);
-    },
-    // The package sends the bytes themselves on macOS (a file elsewhere).
-    skip: !Platform.isMacOS,
-  );
 }

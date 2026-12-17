@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/execution/native_io.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/util/image_clipboard.dart';
 import '../../../core/util/long_context.dart';
 import '../../../core/util/reasoning_effort.dart';
 import '../../../core/util/snapshot.dart';
@@ -261,11 +260,8 @@ class _BenchmarkViewState extends ConsumerState<BenchmarkView> {
           _FooterBar(
             view: _view,
             onView: (v) => setState(() => _view = v),
-            // Once there's a line to see (and where pictures can be copied).
-            graphsPng:
-                _view == _BenchView.charts &&
-                    run.samples.length >= 2 &&
-                    canCopyImages
+            // Once there's a line to see.
+            graphsPng: _view == _BenchView.charts && run.samples.length >= 2
                 ? () => snapshotPng([
                     _chartsKey,
                   ], background: context.colors.window)

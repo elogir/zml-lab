@@ -1,0 +1,4 @@
+# super_clipboard's native part, in Rust: the binaries it publishes (signed),
+# also where Rust is installed, as on GitHub's runners. It would compile it
+# there.
+use_precompiled_binaries: true

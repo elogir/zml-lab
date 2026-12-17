@@ -6,7 +6,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zml_lab/core/theme/app_theme.dart';
-import 'package:zml_lab/core/util/image_clipboard.dart';
 import 'package:zml_lab/core/util/snapshot.dart';
 import 'package:zml_lab/core/widgets/widgets.dart';
 import 'package:zml_lab/features/saved_benchmarks/application/saved_benchmarks_providers.dart';
@@ -182,9 +181,8 @@ void main() {
     // It opens on the charts; the table is the other view.
     expect(find.text('TTFT percentiles'), findsOneWidget);
     // Each view copies what it shows: the charts as a picture.
-    final picture = canCopyImages ? findsOneWidget : findsNothing;
-    expect(find.text('Copy graphs'), picture);
-    expect(find.text('Copy table'), canCopyImages ? findsNothing : findsOne);
+    expect(find.text('Copy graphs'), findsOneWidget);
+    expect(find.text('Copy table'), findsNothing);
 
     // The picture: the runs' names over all of the charts, at twice the
     // size, with a margin around.
@@ -218,7 +216,7 @@ void main() {
     expect(tester.getRect(find.text('Table')), switchAt);
     // The table as text, or as a picture too.
     expect(find.text('Copy table'), findsOneWidget);
-    expect(find.text('Copy image'), picture);
+    expect(find.text('Copy image'), findsOneWidget);
     // Oldest first: the local run (500 tok/s) is the baseline.
     expect(find.text('+500.0%'), findsOneWidget);
     expect(tester.takeException(), isNull);

@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zml_lab/core/execution/native_io.dart';
 import 'package:zml_lab/core/theme/app_theme.dart';
-import 'package:zml_lab/core/util/image_clipboard.dart';
 import 'package:zml_lab/core/util/snapshot.dart';
 import 'package:zml_lab/features/benchmark/application/benchmark_controller.dart';
 import 'package:zml_lab/features/benchmark/presentation/benchmark_view.dart';
@@ -93,10 +92,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Aggregate throughput'), findsOneWidget);
-    expect(
-      find.text('Copy graphs'),
-      canCopyImages ? findsOneWidget : findsNothing,
-    );
+    expect(find.text('Copy graphs'), findsOneWidget);
 
     // The picture is of both charts, at twice the size with a margin.
     final charts = find.byWidgetPredicate(

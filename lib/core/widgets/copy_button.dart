@@ -54,7 +54,7 @@ class _CopyButtonState extends State<CopyButton> {
 
 /// A "Copy" button for a picture: [pngBuilder] makes the PNG, which goes on
 /// the clipboard as an image. Reads "Copying…" while it works, then "Copied"
-/// — or "Couldn't copy". Only where [canCopyImages]: elsewhere, leave it out.
+/// — or "Couldn't copy".
 class CopyImageButton extends StatefulWidget {
   const CopyImageButton({
     super.key,

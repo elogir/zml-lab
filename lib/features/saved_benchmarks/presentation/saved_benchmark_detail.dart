@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/util/format.dart';
-import '../../../core/util/image_clipboard.dart';
 import '../../../core/util/snapshot.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../models/benchmark.dart';
@@ -79,7 +78,7 @@ class _DetailViewState extends ConsumerState<_DetailView> {
         // Only offer the charts tab when there's a time-series to plot
         // (older saved runs predate sampling).
         if (b.samples.length >= 2) ...[
-          if (_tab == _DetailTab.charts && canCopyImages) ...[
+          if (_tab == _DetailTab.charts) ...[
             CopyImageButton(
               label: 'Copy graphs',
               pngBuilder: () =>

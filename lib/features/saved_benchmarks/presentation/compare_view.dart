@@ -5,7 +5,6 @@ import 'package:flutter/widgets.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/util/format.dart';
-import '../../../core/util/image_clipboard.dart';
 import '../../../core/util/snapshot.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../models/perf_report.dart';
@@ -519,24 +518,22 @@ class _CompareViewState extends State<_CompareView>
                     // the switch doesn't move from under the pointer.
                     // The view as a picture, to paste where a table of
                     // text won't do.
-                    if (canCopyImages) ...[
-                      CopyImageButton(
-                        label: _tab == _CompareTab.table
-                            ? 'Copy image'
-                            : _isAlone
-                            ? 'Copy graph'
-                            : 'Copy graphs',
-                        // The chart that fills the window, and not the
-                        // others behind it.
-                        pngBuilder: () => snapshotPng(
-                          [_namesKey, _isAlone ? _aloneKey : _contentKey],
-                          background: c.surface,
-                          gap: _isAlone ? AppSpacing.lg : 0,
-                        ),
+                    CopyImageButton(
+                      label: _tab == _CompareTab.table
+                          ? 'Copy image'
+                          : _isAlone
+                          ? 'Copy graph'
+                          : 'Copy graphs',
+                      // The chart that fills the window, and not the others
+                      // behind it.
+                      pngBuilder: () => snapshotPng(
+                        [_namesKey, _isAlone ? _aloneKey : _contentKey],
+                        background: c.surface,
+                        gap: _isAlone ? AppSpacing.lg : 0,
                       ),
-                      const SizedBox(width: AppSpacing.sm),
-                    ],
-                    if (_tab == _CompareTab.table || !canCopyImages) ...[
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    if (_tab == _CompareTab.table) ...[
                       CopyButton(
                         text: compareMarkdown(entries, _baseline),
                         label: 'Copy table',

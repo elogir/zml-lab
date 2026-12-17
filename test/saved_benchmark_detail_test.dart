@@ -6,7 +6,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zml_lab/core/theme/app_theme.dart';
-import 'package:zml_lab/core/util/image_clipboard.dart';
 import 'package:zml_lab/core/util/snapshot.dart';
 import 'package:zml_lab/features/saved_benchmarks/application/saved_benchmarks_providers.dart';
 import 'package:zml_lab/features/saved_benchmarks/presentation/saved_benchmark_detail.dart';
@@ -133,10 +132,7 @@ void main() {
     await tester.tap(find.text('Charts'));
     await tester.pumpAndSettle();
     expect(find.text('Aggregate throughput'), findsOneWidget);
-    expect(
-      find.text('Copy graphs'),
-      canCopyImages ? findsOneWidget : findsNothing,
-    );
+    expect(find.text('Copy graphs'), findsOneWidget);
 
     // The picture has both charts, though the popup shows less.
     final charts = find.byWidgetPredicate(
