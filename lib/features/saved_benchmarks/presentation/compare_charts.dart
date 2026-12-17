@@ -5,6 +5,7 @@ import 'package:syncfusion_flutter_charts/charts.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/chart_trackball.dart';
+import '../../../core/widgets/chart_zoom.dart';
 import '../../../models/benchmark.dart';
 import '../../../models/perf_report.dart';
 import '../../../models/saved_benchmark.dart';
@@ -411,57 +412,69 @@ class _Lines extends StatelessWidget {
       height: 6,
       width: 6,
     );
-    return ChartTrackball(
-      xLabel: (x) => chart.xFormat.replaceFirst('{value}', chartNumber(x)),
-      child: SfCartesianChart(
-        backgroundColor: const Color(0x00000000),
-        plotAreaBorderWidth: 0,
-        margin: EdgeInsets.zero,
-        primaryXAxis: NumericAxis(
-          minimum: 0,
-          maximum: maxX,
-          interval: step,
-          // The last label stays inside the card.
-          edgeLabelPlacement: EdgeLabelPlacement.shift,
-          labelFormat: chart.xFormat,
-          labelStyle: look.label,
-          axisLine: look.axis,
-          majorTickLines: const MajorTickLines(size: 0),
-          majorGridLines: look.grid,
-        ),
-        primaryYAxis: NumericAxis(
-          minimum: 0,
-          maximum: _top(chart, runs),
-          labelStyle: look.label,
-          axisLine: const AxisLine(width: 0),
-          majorTickLines: const MajorTickLines(size: 0),
-          majorGridLines: look.grid,
-        ),
-        series: <CartesianSeries<(double, double), double>>[
-          for (final i in runs)
-            if (chart.stepped)
-              StepLineSeries<(double, double), double>(
-                dataSource: chart.series[i],
-                name: names[i],
-                xValueMapper: (p, _) => p.$1,
-                yValueMapper: (p, _) => p.$2,
-                color: colors[i],
-                width: 2,
-                animationDuration: 0,
-              )
-            else
-              LineSeries<(double, double), double>(
-                dataSource: chart.series[i],
-                name: names[i],
-                xValueMapper: (p, _) => p.$1,
-                yValueMapper: (p, _) => p.$2,
-                color: colors[i],
-                width: 2,
-                markerSettings: markers,
-                animationDuration: 0,
-              ),
-        ],
-      ),
+    return ChartZoom(
+      builder: (context, zoom) {
+        final y = zoom == null
+            ? null
+            : fittedRange(
+                zoom,
+                [for (final i in runs) chart.series[i]],
+                between: chart.stepped ? ChartBetween.step : ChartBetween.line,
+              );
+        return ChartTrackball(
+          xLabel: (x) => chart.xFormat.replaceFirst('{value}', chartNumber(x)),
+          child: SfCartesianChart(
+            backgroundColor: const Color(0x00000000),
+            plotAreaBorderWidth: 0,
+            margin: EdgeInsets.zero,
+            primaryXAxis: NumericAxis(
+              minimum: zoom?.min ?? 0,
+              maximum: zoom?.max ?? maxX,
+              interval: zoom?.step ?? step,
+              // The last label stays inside the card.
+              edgeLabelPlacement: EdgeLabelPlacement.shift,
+              labelFormat: chart.xFormat,
+              labelStyle: look.label,
+              axisLine: look.axis,
+              majorTickLines: const MajorTickLines(size: 0),
+              majorGridLines: look.grid,
+            ),
+            primaryYAxis: NumericAxis(
+              minimum: y?.min ?? 0,
+              maximum: y?.max ?? _top(chart, runs),
+              interval: y?.step,
+              labelStyle: look.label,
+              axisLine: const AxisLine(width: 0),
+              majorTickLines: const MajorTickLines(size: 0),
+              majorGridLines: look.grid,
+            ),
+            series: <CartesianSeries<(double, double), double>>[
+              for (final i in runs)
+                if (chart.stepped)
+                  StepLineSeries<(double, double), double>(
+                    dataSource: chart.series[i],
+                    name: names[i],
+                    xValueMapper: (p, _) => p.$1,
+                    yValueMapper: (p, _) => p.$2,
+                    color: colors[i],
+                    width: 2,
+                    animationDuration: 0,
+                  )
+                else
+                  LineSeries<(double, double), double>(
+                    dataSource: chart.series[i],
+                    name: names[i],
+                    xValueMapper: (p, _) => p.$1,
+                    yValueMapper: (p, _) => p.$2,
+                    color: colors[i],
+                    width: 2,
+                    markerSettings: markers,
+                    animationDuration: 0,
+                  ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

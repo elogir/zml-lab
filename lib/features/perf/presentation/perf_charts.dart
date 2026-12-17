@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/app_icons.dart';
 import '../../../core/widgets/chart_trackball.dart';
+import '../../../core/widgets/chart_zoom.dart';
 import '../../../core/widgets/smooth_live_series.dart';
 import '../../../models/perf_report.dart';
 
@@ -59,12 +60,13 @@ class PerfLiveCharts extends StatelessWidget {
             height: 200,
             child: PerfSeriesChart(
               series: shown,
+              live: live,
               value: (s) => s.tps,
               color: c.statusRunning,
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
-          PerfRequestsCard(series: shown, height: 160),
+          PerfRequestsCard(series: shown, height: 160, live: live),
         ],
       ),
     );
@@ -78,10 +80,12 @@ class PerfRequestsCard extends StatelessWidget {
     super.key,
     required this.series,
     required this.height,
+    this.live = false,
   });
 
   final List<PerfSeriesPoint> series;
   final double height;
+  final bool live;
 
   @override
   Widget build(BuildContext context) {
@@ -92,6 +96,7 @@ class PerfRequestsCard extends StatelessWidget {
       height: height,
       child: PerfSeriesChart(
         series: series,
+        live: live,
         value: (s) => s.active.toDouble(),
         name: 'in flight',
         color: c.accent,
@@ -202,9 +207,13 @@ class PerfSeriesChart extends StatelessWidget {
     this.name,
     this.overlay,
     this.stepped = false,
+    this.live = false,
   });
 
   final List<PerfSeriesPoint> series;
+
+  /// While the run streams: the chart doesn't zoom (see [ChartZoom]).
+  final bool live;
   final double Function(PerfSeriesPoint) value;
   final Color color;
 
@@ -235,67 +244,86 @@ class PerfSeriesChart extends StatelessWidget {
       tween: Tween(end: maxima),
       duration: _rescale,
       curve: Curves.easeOut,
-      builder: (context, max, _) => ChartTrackball(
-        xLabel: (x) => '${chartNumber(x)}s',
-        child: SfCartesianChart(
-          backgroundColor: const Color(0x00000000),
-          plotAreaBorderWidth: 0,
-          margin: EdgeInsets.zero,
-          primaryXAxis: NumericAxis(
-            minimum: 0,
-            maximum: max.dx,
-            interval: step,
-            labelFormat: '{value}s',
-            labelStyle: label,
-            axisLine: AxisLine(width: 0.5, color: c.borderMuted),
-            majorTickLines: const MajorTickLines(size: 0),
-            majorGridLines: MajorGridLines(width: 0.5, color: c.borderMuted),
-          ),
-          primaryYAxis: NumericAxis(
-            minimum: 0,
-            maximum: max.dy,
-            labelStyle: label,
-            axisLine: const AxisLine(width: 0),
-            majorTickLines: const MajorTickLines(size: 0),
-            majorGridLines: MajorGridLines(width: 0.5, color: c.borderMuted),
-          ),
-          // No animation: shown as is, live or finished (see ChartTrackball).
-          series: <CartesianSeries<PerfSeriesPoint, double>>[
-            if (stepped) ...[
-              StepAreaSeries<PerfSeriesPoint, double>(
-                dataSource: series,
-                name: name,
-                xValueMapper: (s, _) => s.elapsedMs / 1000.0,
-                yValueMapper: (s, _) => value(s),
-                color: color.withValues(alpha: 0.14),
-                borderColor: color,
-                borderWidth: 2,
-                animationDuration: 0,
-              ),
-              if (overlay case final o?)
-                StepAreaSeries<PerfSeriesPoint, double>(
-                  dataSource: series,
-                  name: o.name,
-                  xValueMapper: (s, _) => s.elapsedMs / 1000.0,
-                  yValueMapper: (s, _) => o.value(s),
-                  color: o.color.withValues(alpha: 0.30),
-                  borderColor: o.color,
-                  borderWidth: 1,
-                  animationDuration: 0,
+      builder: (context, max, _) {
+        Widget chart(BuildContext context, [ChartRange? zoom]) {
+          final y = zoom == null
+              ? null
+              : fittedRange(zoom, [
+                  for (final value in [value, ?overlay?.value])
+                    [for (final s in series) (s.elapsedMs / 1000.0, value(s))],
+                ], between: stepped ? ChartBetween.step : ChartBetween.line);
+          return ChartTrackball(
+            xLabel: (x) => '${chartNumber(x)}s',
+            child: SfCartesianChart(
+              backgroundColor: const Color(0x00000000),
+              plotAreaBorderWidth: 0,
+              margin: EdgeInsets.zero,
+              primaryXAxis: NumericAxis(
+                minimum: zoom?.min ?? 0,
+                maximum: zoom?.max ?? max.dx,
+                interval: zoom?.step ?? step,
+                labelFormat: '{value}s',
+                labelStyle: label,
+                axisLine: AxisLine(width: 0.5, color: c.borderMuted),
+                majorTickLines: const MajorTickLines(size: 0),
+                majorGridLines: MajorGridLines(
+                  width: 0.5,
+                  color: c.borderMuted,
                 ),
-            ] else
-              AreaSeries<PerfSeriesPoint, double>(
-                dataSource: series,
-                xValueMapper: (s, _) => s.elapsedMs / 1000.0,
-                yValueMapper: (s, _) => value(s),
-                color: color.withValues(alpha: 0.14),
-                borderColor: color,
-                borderWidth: 2,
-                animationDuration: 0,
               ),
-          ],
-        ),
-      ),
+              primaryYAxis: NumericAxis(
+                minimum: y?.min ?? 0,
+                maximum: y?.max ?? max.dy,
+                interval: y?.step,
+                labelStyle: label,
+                axisLine: const AxisLine(width: 0),
+                majorTickLines: const MajorTickLines(size: 0),
+                majorGridLines: MajorGridLines(
+                  width: 0.5,
+                  color: c.borderMuted,
+                ),
+              ),
+              // No animation: shown as is, live or finished (see ChartTrackball).
+              series: <CartesianSeries<PerfSeriesPoint, double>>[
+                if (stepped) ...[
+                  StepAreaSeries<PerfSeriesPoint, double>(
+                    dataSource: series,
+                    name: name,
+                    xValueMapper: (s, _) => s.elapsedMs / 1000.0,
+                    yValueMapper: (s, _) => value(s),
+                    color: color.withValues(alpha: 0.14),
+                    borderColor: color,
+                    borderWidth: 2,
+                    animationDuration: 0,
+                  ),
+                  if (overlay case final o?)
+                    StepAreaSeries<PerfSeriesPoint, double>(
+                      dataSource: series,
+                      name: o.name,
+                      xValueMapper: (s, _) => s.elapsedMs / 1000.0,
+                      yValueMapper: (s, _) => o.value(s),
+                      color: o.color.withValues(alpha: 0.30),
+                      borderColor: o.color,
+                      borderWidth: 1,
+                      animationDuration: 0,
+                    ),
+                ] else
+                  AreaSeries<PerfSeriesPoint, double>(
+                    dataSource: series,
+                    xValueMapper: (s, _) => s.elapsedMs / 1000.0,
+                    yValueMapper: (s, _) => value(s),
+                    color: color.withValues(alpha: 0.14),
+                    borderColor: color,
+                    borderWidth: 2,
+                    animationDuration: 0,
+                  ),
+              ],
+            ),
+          );
+        }
+
+        return live ? chart(context) : ChartZoom(builder: chart);
+      },
     );
   }
 }
@@ -332,37 +360,42 @@ class PerfHistogramChart extends StatelessWidget {
       return Center(child: Text('No data', style: context.text.smallMuted));
     }
     final label = context.text.monoSmall.copyWith(color: c.textFaint);
-    return ChartTrackball(
-      xLabel: (x) => '${chartNumber(x)}ms',
-      child: SfCartesianChart(
-        backgroundColor: const Color(0x00000000),
-        plotAreaBorderWidth: 0,
-        margin: EdgeInsets.zero,
-        primaryXAxis: NumericAxis(
-          labelFormat: '{value}ms',
-          labelStyle: label,
-          axisLine: AxisLine(width: 0.5, color: c.borderMuted),
-          majorTickLines: const MajorTickLines(size: 0),
-          majorGridLines: const MajorGridLines(width: 0),
-        ),
-        primaryYAxis: NumericAxis(
-          labelStyle: label,
-          axisLine: const AxisLine(width: 0),
-          majorTickLines: const MajorTickLines(size: 0),
-          majorGridLines: MajorGridLines(width: 0.5, color: c.borderMuted),
-        ),
-        series: <CartesianSeries<_Bin, double>>[
-          ColumnSeries<_Bin, double>(
-            dataSource: bins,
-            xValueMapper: (b, _) => b.x,
-            yValueMapper: (b, _) => b.count,
-            color: color.withValues(alpha: 0.45),
-            borderColor: color,
-            borderWidth: 1,
-            width: 0.92,
-            animationDuration: 0,
+    return ChartZoom(
+      builder: (context, zoom) => ChartTrackball(
+        xLabel: (x) => '${chartNumber(x)}ms',
+        child: SfCartesianChart(
+          backgroundColor: const Color(0x00000000),
+          plotAreaBorderWidth: 0,
+          margin: EdgeInsets.zero,
+          primaryXAxis: NumericAxis(
+            minimum: zoom?.min,
+            maximum: zoom?.max,
+            interval: zoom?.step,
+            labelFormat: '{value}ms',
+            labelStyle: label,
+            axisLine: AxisLine(width: 0.5, color: c.borderMuted),
+            majorTickLines: const MajorTickLines(size: 0),
+            majorGridLines: const MajorGridLines(width: 0),
           ),
-        ],
+          primaryYAxis: NumericAxis(
+            labelStyle: label,
+            axisLine: const AxisLine(width: 0),
+            majorTickLines: const MajorTickLines(size: 0),
+            majorGridLines: MajorGridLines(width: 0.5, color: c.borderMuted),
+          ),
+          series: <CartesianSeries<_Bin, double>>[
+            ColumnSeries<_Bin, double>(
+              dataSource: bins,
+              xValueMapper: (b, _) => b.x,
+              yValueMapper: (b, _) => b.count,
+              color: color.withValues(alpha: 0.45),
+              borderColor: color,
+              borderWidth: 1,
+              width: 0.92,
+              animationDuration: 0,
+            ),
+          ],
+        ),
       ),
     );
   }

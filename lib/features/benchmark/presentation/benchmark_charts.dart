@@ -5,6 +5,7 @@ import 'package:syncfusion_flutter_charts/charts.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/chart_trackball.dart';
+import '../../../core/widgets/chart_zoom.dart';
 import '../../../core/widgets/smooth_live_series.dart';
 import '../../../models/benchmark.dart';
 
@@ -80,6 +81,7 @@ class BenchmarkCharts extends StatelessWidget {
               samples: samples,
               value: (s) => s.tps,
               color: c.statusRunning,
+              live: live,
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -91,6 +93,7 @@ class BenchmarkCharts extends StatelessWidget {
               samples: samples,
               value: (s) => s.avgTps,
               color: c.accent,
+              live: live,
             ),
           ),
         ],
@@ -151,9 +154,11 @@ class _ThroughputChart extends StatelessWidget {
     required this.samples,
     required this.value,
     required this.color,
+    required this.live,
   });
 
   final List<BenchmarkSample> samples;
+  final bool live;
   final double Function(BenchmarkSample) value;
   final Color color;
 
@@ -178,47 +183,65 @@ class _ThroughputChart extends StatelessWidget {
       tween: Tween(end: maxima),
       duration: const Duration(milliseconds: 250),
       curve: Curves.easeOut,
-      builder: (context, max, _) => ChartTrackball(
-        xLabel: (x) => '${chartNumber(x)}s',
-        child: SfCartesianChart(
-          backgroundColor: const Color(0x00000000),
-          plotAreaBorderWidth: 0,
-          margin: EdgeInsets.zero,
-          primaryXAxis: NumericAxis(
-            // Start at 0 with a whole-number interval so labels read 0s, 1s,
-            // 2s… rather than the axis's data-driven 0.11s / 0.61s.
-            minimum: 0,
-            maximum: max.dx,
-            interval: step,
-            labelFormat: '{value}s',
-            labelStyle: label,
-            axisLine: AxisLine(width: 0.5, color: c.borderMuted),
-            majorTickLines: const MajorTickLines(size: 0),
-            majorGridLines: MajorGridLines(width: 0.5, color: c.borderMuted),
-          ),
-          primaryYAxis: NumericAxis(
-            minimum: 0,
-            maximum: max.dy,
-            labelStyle: label,
-            axisLine: const AxisLine(width: 0),
-            majorTickLines: const MajorTickLines(size: 0),
-            majorGridLines: MajorGridLines(width: 0.5, color: c.borderMuted),
-          ),
-          series: <CartesianSeries<BenchmarkSample, double>>[
-            AreaSeries<BenchmarkSample, double>(
-              dataSource: samples,
-              xValueMapper: (s, _) => s.elapsedMs / 1000.0,
-              yValueMapper: (s, _) => value(s),
-              name: 'tok/s',
-              color: color.withValues(alpha: 0.14),
-              borderColor: color,
-              borderWidth: 2,
-              // Live and readable (see ChartTrackball).
-              animationDuration: 0,
+      builder: (context, max, _) {
+        Widget chart(BuildContext context, [ChartRange? zoom]) {
+          final y = zoom == null
+              ? null
+              : fittedRange(zoom, [
+                  [for (final s in samples) (s.elapsedMs / 1000.0, value(s))],
+                ]);
+          return ChartTrackball(
+            xLabel: (x) => '${chartNumber(x)}s',
+            child: SfCartesianChart(
+              backgroundColor: const Color(0x00000000),
+              plotAreaBorderWidth: 0,
+              margin: EdgeInsets.zero,
+              primaryXAxis: NumericAxis(
+                // Start at 0 with a whole-number interval so labels read 0s, 1s,
+                // 2s… rather than the axis's data-driven 0.11s / 0.61s.
+                minimum: zoom?.min ?? 0,
+                maximum: zoom?.max ?? max.dx,
+                interval: zoom?.step ?? step,
+                labelFormat: '{value}s',
+                labelStyle: label,
+                axisLine: AxisLine(width: 0.5, color: c.borderMuted),
+                majorTickLines: const MajorTickLines(size: 0),
+                majorGridLines: MajorGridLines(
+                  width: 0.5,
+                  color: c.borderMuted,
+                ),
+              ),
+              primaryYAxis: NumericAxis(
+                minimum: y?.min ?? 0,
+                maximum: y?.max ?? max.dy,
+                interval: y?.step,
+                labelStyle: label,
+                axisLine: const AxisLine(width: 0),
+                majorTickLines: const MajorTickLines(size: 0),
+                majorGridLines: MajorGridLines(
+                  width: 0.5,
+                  color: c.borderMuted,
+                ),
+              ),
+              series: <CartesianSeries<BenchmarkSample, double>>[
+                AreaSeries<BenchmarkSample, double>(
+                  dataSource: samples,
+                  xValueMapper: (s, _) => s.elapsedMs / 1000.0,
+                  yValueMapper: (s, _) => value(s),
+                  name: 'tok/s',
+                  color: color.withValues(alpha: 0.14),
+                  borderColor: color,
+                  borderWidth: 2,
+                  // Live and readable (see ChartTrackball).
+                  animationDuration: 0,
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          );
+        }
+
+        return live ? chart(context) : ChartZoom(builder: chart);
+      },
     );
   }
 }

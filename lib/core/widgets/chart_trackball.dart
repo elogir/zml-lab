@@ -129,7 +129,8 @@ class ChartTrackballState extends State<ChartTrackball> {
             scaler:
                 MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling,
           ),
-          child: widget.child,
+          // Nothing of the chart's own takes the pointer.
+          child: IgnorePointer(child: widget.child),
         ),
       ),
     );
@@ -178,6 +179,29 @@ List<_Series> _seriesUnder(RenderObject root) {
 
   root.visitChildren(visit);
   return found..sort((a, b) => a.index.compareTo(b.index));
+}
+
+/// Where the chart under [box] draws its series, in [box]'s coordinates; null
+/// when it has none.
+Rect? chartPlotArea(RenderBox box) {
+  // Every series fills the plot area.
+  final series = _seriesUnder(box).firstOrNull;
+  return series == null
+      ? null
+      : MatrixUtils.transformRect(
+          series.getTransformTo(box),
+          Offset.zero & series.size,
+        );
+}
+
+/// The x value drawn at [dx], in [box]'s coordinates, by the chart under it;
+/// null when it has no series.
+double? chartXAt(RenderBox box, double dx) {
+  final series = _seriesUnder(box).firstOrNull;
+  if (series == null) return null;
+  final at = series.globalToLocal(box.localToGlobal(Offset(dx, 0))).dx;
+  final zero = series.pointToPixelX(0, 0);
+  return (at - zero) / (series.pointToPixelX(1, 0) - zero);
 }
 
 bool _ascending(List<num> xs, int n) {
