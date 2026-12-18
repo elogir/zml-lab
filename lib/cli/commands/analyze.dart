@@ -115,9 +115,9 @@ class AnalyzeCommand extends Command<int> {
       );
     } else if (args.option('request') case final id?) {
       lines = requestText(a, id, style: style);
-    } else if (args.option('at') != null) {
+    } else if (a.tokens > 0 && args.option('at') != null) {
       lines = momentText(a, number('at'), style: style);
-    } else if (args.option('slowest') != null) {
+    } else if (a.tokens > 0 && args.option('slowest') != null) {
       lines = slowestText(a, number('slowest').round(), style: style);
     } else {
       lines = analysisText(

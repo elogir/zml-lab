@@ -83,6 +83,28 @@ List<String> analysisText(
   final lost = a.dips.map((d) => d.share).sum;
   final prefillDips = a.dips.where((d) => d.prefilling.isNotEmpty).length;
   final quoted = run.contains(' ') ? '"$run"' : run;
+  final problems = [
+    for (final (i, p) in a.problems.indexed) ...[
+      '${i + 1}. ${p.title}'
+          '${p.share == null ? '' : ': ${s.red(_pct(p.share!))} of throughput'}',
+      for (final e in p.evidence)
+        ..._wrap(e, wide - 3).map((l) => '   ${s.dim(l)}'),
+    ],
+  ];
+  if (a.tokens == 0) {
+    return [
+      ...analysisTitle(a, name, s),
+      '',
+      s.red('No tokens came back.'),
+      '',
+      ...problems,
+      '',
+      s.dim(
+        'Closer: zml-lab analyze $quoted --request ${a.requests.first.id}'
+        '  |  --json',
+      ),
+    ];
+  }
   return [
     ...analysisTitle(a, name, s),
     '',
@@ -106,12 +128,7 @@ List<String> analysisText(
       'Nothing stands out.'
     else ...[
       s.bold('What cost it, the most first'),
-      for (final (i, p) in a.problems.indexed) ...[
-        '${i + 1}. ${p.title}'
-            '${p.share == null ? '' : ': ${s.red(_pct(p.share!))} of throughput'}',
-        for (final e in p.evidence)
-          ..._wrap(e, wide - 3).map((l) => '   ${s.dim(l)}'),
-      ],
+      ...problems,
     ],
     if (worst.isNotEmpty) ...[
       '',
@@ -422,7 +439,8 @@ List<String> slowestText(
   ];
 }
 
-/// Run [b] against run [a], in the same terms.
+/// Run [b] against run [a], in the same terms. A [CliError] when one got no
+/// tokens back, as there's nothing to compare.
 List<String> comparedText(
   RunAnalysis a,
   RunAnalysis b, {
@@ -431,6 +449,14 @@ List<String> comparedText(
   int? width,
   TermStyle style = TermStyle.plain,
 }) {
+  for (final (run, name) in [(a, nameA), (b, nameB)]) {
+    if (run.tokens == 0) {
+      throw CliError(
+        'no tokens came back in "$name", so there is nothing to compare: '
+        'analyze it on its own to see why',
+      );
+    }
+  }
   final s = style;
   final differ = differences(a, b);
   // Then neither is better, they are two points of a sweep.

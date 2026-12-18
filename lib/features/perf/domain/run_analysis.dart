@@ -681,6 +681,8 @@ class RunAnalysis {
   static const _worthALine = 0.01;
 
   List<Problem> _problems() {
+    // With no token there's no step to measure a cost by: only why.
+    if (tokens == 0) return [?_errorProblem(), ?_silenceProblem()];
     final found = <Problem>[
       ?_growthProblem(),
       ?_prefillProblem(),
@@ -714,6 +716,19 @@ class RunAnalysis {
         for (final e in errors.take(3))
           '${e.value.length} × ${e.key.length > 160 ? '${e.key.substring(0, 160)}…' : e.key}',
       ],
+    );
+  }
+
+  /// For a run no token came back from: the requests that didn't fail.
+  Problem? _silenceProblem() {
+    final silent = requests.where((r) => !r.failed).toList();
+    if (silent.isEmpty) return null;
+    final longest = silent.map((r) => r.waited - r.sent).reduce(math.max);
+    return Problem(
+      kind: 'waiting',
+      title:
+          '${silent.length} of ${requests.length} requests got no first token',
+      evidence: ['the longest waited ${_seconds(longest)} for one'],
     );
   }
 
@@ -1315,17 +1330,20 @@ class RunAnalysis {
     'finished': requests.where((r) => r.ended).length,
     'tokens': tokens,
     'tokens_per_second': tps,
-    'full_speed_tokens_per_second': fullSpeed,
+    // No token, no step.
+    'full_speed_tokens_per_second': tokens == 0 ? null : fullSpeed,
     'slot_time': slots.toJson(),
-    'step_ms': {
-      'best': bestStep / 1000,
-      'per_second': [for (final s in _second) s / 1000],
-      'usual_batch': usualBatch,
-      'by_batch': [
-        for (final b in stepByBatch)
-          {'batch': b.batch, 'gaps': b.gaps, 'p50': b.step / 1000},
-      ],
-    },
+    'step_ms': tokens == 0
+        ? null
+        : {
+            'best': bestStep / 1000,
+            'per_second': [for (final s in _second) s / 1000],
+            'usual_batch': usualBatch,
+            'by_batch': [
+              for (final b in stepByBatch)
+                {'batch': b.batch, 'gaps': b.gaps, 'p50': b.step / 1000},
+            ],
+          },
     'ttft_ms': _quantiles(ttfts),
     'itl_ms': _quantiles(itls),
     'problems': [for (final p in problems) p.toJson()],

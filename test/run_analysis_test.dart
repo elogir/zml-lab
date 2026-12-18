@@ -1,5 +1,6 @@
 // zml-lab analyze, on runs against simulated servers whose troubles are
 // known: it has to find those, at their cost, and nothing else.
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -282,6 +283,79 @@ void main() {
       a.notes,
       contains(contains("the opening's, 4 requests sent at once: 60.0 ms")),
     );
+  });
+
+  group('a run no token came back from', () {
+    /// [errors], one request each (null: it got no answer until the end).
+    RunAnalysis run(List<String?> errors) => RunAnalysis(
+      RunTrace.fromLines(
+        const {
+          'params': {'concurrency': 4},
+        },
+        [
+          for (final (i, error) in errors.indexed)
+            {
+              'type': 'request', 'id': 'c$i-0', 'conversation': 'c$i', //
+              'turn': 0, 'sent_us': i * 1000,
+              'end_us': error == null ? null : i * 1000 + 500,
+              'input_tokens': null, 'output_tokens': null, 'error': error,
+              'chunk_us': <int>[], 'answer_chars': <int>[],
+              'reasoning_chars': <int>[],
+            },
+        ],
+      ),
+    );
+
+    test('says why, and nothing it has no measure of', () {
+      final a = run([for (var i = 0; i < 9; i++) i == 4 ? 'reset' : '400']);
+      final problem = a.problems.single;
+      expect(problem.kind, 'errors');
+      expect(problem.title, '9 of 9 requests failed');
+      expect(problem.evidence, ['8 × 400', '1 × reset']);
+      final lines = analysisText(a, name: 'a run', run: 'u1');
+      expect(lines, contains('No tokens came back.'));
+      expect(lines, contains('1. 9 of 9 requests failed'));
+      expect(lines.join(), isNot(contains('tok/s')));
+      expect(lines.last, isNot(contains('--slowest')));
+      final json = jsonDecode(jsonEncode(a.toJson())) as Map;
+      expect(json['tokens_per_second'], 0);
+      expect(json['full_speed_tokens_per_second'], isNull);
+      expect(json['step_ms'], isNull);
+    });
+
+    test('failed or not', () {
+      final a = run(['400', null, null]);
+      expect([for (final p in a.problems) p.kind], ['errors', 'waiting']);
+      expect(a.problems.last.title, '2 of 3 requests got no first token');
+      expect(run([null]).problems.single.kind, 'waiting');
+    });
+
+    test('one of its requests can be looked at', () {
+      final lines = requestText(run(['400', '400']), 'c1-0');
+      expect(lines, contains('no token came'));
+      expect(lines, contains(startsWith('failed at ')));
+    });
+
+    test('isn\'t compared', () {
+      final a = RunAnalysis(simulate(seconds: 5)), b = run(['400']);
+      for (final (x, y) in [(a, b), (b, a)]) {
+        expect(
+          () => comparedText(
+            x,
+            y,
+            nameA: x == a ? 'good' : 'bad',
+            nameB: y == a ? 'good' : 'bad',
+          ),
+          throwsA(
+            isA<CliError>().having(
+              (e) => e.message,
+              'message',
+              contains('"bad"'),
+            ),
+          ),
+        );
+      }
+    });
   });
 
   group('a beat', () {
