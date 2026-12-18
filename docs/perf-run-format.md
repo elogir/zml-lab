@@ -375,7 +375,7 @@ GROUP BY p.i ORDER BY p.i;
 
 The agent skills here are in the open Agent Skills format. Codex reads them from `.agents/skills`, and Claude Code through the symlinks in `.claude/skills`.
 
-- `improve-serving` works with the `zml-lab` command. Give an agent a server and its code: it benchmarks the server, finds what costs it the most, changes it and measures again. With only a run file, it says what held the server back and what to try.
+- `zml-lab` is about the `zml-lab` command: each subcommand, and how to improve a model's serving with them. Give an agent a server and its code: it benchmarks the server, finds what costs it the most, changes it and measures again. With only a run file, it says what held the server back and what to try.
 - `analyze-zmlrun` reads run files without ZML-Lab. Its `scripts/zmlrun.py` (`report`, `compare`, `sql`) also works on its own, through `uv`.
 
 ## In ZML-Lab
@@ -388,8 +388,8 @@ The agent skills here are in the open Agent Skills format. Codex reads them from
     energy per token.
 - **When the run ends**, the spool becomes the run's file, together with the
   automatic `meta.json`. The text is dropped and its length kept. The file is
-  kept under `~/Library/Application Support/ZML-Lab/runs/`. Saving the report
-  keeps it, and discarding the run deletes it.
+  kept under `~/Library/Application Support/ZML-Lab/runs/`, in `.unsaved/`
+  (the last 20) until the report is saved. Discarding the run deletes it.
 - **Edit details** on a saved run edits the fields a person types and
   rewrites the meta line of the kept run file.
   - The fields are `label` (shown as Name), `model.name`,

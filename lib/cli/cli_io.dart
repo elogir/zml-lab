@@ -53,6 +53,24 @@ void _restoreStderr(int copy) => DynamicLibrary.process()
       'dup2',
     )(copy, 2);
 
+/// Every command there is.
+CommandRunner<int> cliRunner(ProviderContainer container) =>
+    CommandRunner<int>(
+        'zml-lab',
+        'ZML-Lab from the terminal: run benchmarks, and look at saved runs.',
+      )
+      ..addCommand(PerfCommand(container))
+      ..addCommand(LsCommand(container))
+      ..addCommand(ShowCommand(container))
+      ..addCommand(CompareCommand(container))
+      ..addCommand(AnalyzeCommand(container))
+      ..addCommand(SaveCommand(container))
+      ..addCommand(ExportCommand(container))
+      ..addCommand(EditCommand(container))
+      ..addCommand(RmCommand(container))
+      ..addCommand(CompletionsCommand())
+      ..addCommand(CompleteCommand(container));
+
 /// Runs one command and returns its exit code: 0, 1 when it failed, 64 for a
 /// command line it doesn't understand.
 Future<int> runCommand(List<String> args) async {
@@ -65,22 +83,7 @@ Future<int> runCommand(List<String> args) async {
       ),
     ],
   );
-  final runner =
-      CommandRunner<int>(
-          'zml-lab',
-          'ZML-Lab from the terminal: run benchmarks, and look at saved runs.',
-        )
-        ..addCommand(PerfCommand(container))
-        ..addCommand(LsCommand(container))
-        ..addCommand(ShowCommand(container))
-        ..addCommand(CompareCommand(container))
-        ..addCommand(AnalyzeCommand(container))
-        ..addCommand(SaveCommand(container))
-        ..addCommand(ExportCommand(container))
-        ..addCommand(EditCommand(container))
-        ..addCommand(RmCommand(container))
-        ..addCommand(CompletionsCommand())
-        ..addCommand(CompleteCommand(container));
+  final runner = cliRunner(container);
   try {
     await container.read(settingsControllerProvider.notifier).load();
     return await runner.run(args) ?? 0;
