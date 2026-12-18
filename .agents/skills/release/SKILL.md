@@ -20,6 +20,7 @@ Rules for every step:
 Run `scripts/status.sh`. It fetches origin's tags and changes nothing else. It reports:
 - the branch, uncommitted files and how far the branch is ahead of or behind origin;
 - the latest `v*` tag on origin and whether HEAD is tagged;
+- what changed since that tag that needs a look: native assets and dependencies, the `zml-lab` command, home paths;
 - pubspec's version and the next version;
 - for the release in progress: the tag locally and on origin, its `release.yml` run, and the GitHub release's assets;
 - the benchmarker library.
@@ -62,6 +63,11 @@ Nothing here shows whether the benchmarker's source has changed. If the user say
 
 - `flutter analyze` and `flutter test` must pass. Report what skipped: the bench_lib tests skip without the library, and the run-format contract skips without `uv`.
 - Also run `flutter build macos --release` when `status.sh` lists changes to native assets or dependencies since the last tag (`pubspec.yaml`, `pubspec.lock`, `hook/`, `native/`, `macos/`).
+- When `status.sh` lists files under `zml-lab command changed`, check that the `zml-lab` skill (`.agents/skills/zml-lab/SKILL.md`) still tells the truth, even if it changed too. Agents use the command from it, without reading the help.
+  - `flutter test` fails when the skill names a command, an option or a value that's gone, or leaves out a new command. It can't see the rest.
+  - So read `git diff <latest tag> -- <those files>` next to the skill. Look for a new option worth telling, and for a default, a limit, an exit code or a wording that changed: the skill's table quotes what `analyze` says.
+  - To see the help and try a command, build the app and run its binary through a symlink named `zml-lab`, with `HOME` set to an empty folder.
+  - Fix the skill before tagging; it goes in with step 4's commits.
 - If a check fails, fix it or stop. Never release over a failing check.
 
 ## 4. Commit what's left

@@ -62,6 +62,16 @@ EOF
     changed="pubspec.yaml $changed"
   fi
   say "native/deps changed:" "${changed:-none}"
+  # The zml-lab skill describes these: the command, and what it prints.
+  # Uncommitted changes count.
+  command=$(git diff --name-only "$latest" -- lib/cli \
+    lib/features/perf/domain/run_analysis.dart \
+    lib/features/saved_benchmarks/domain/saved_entry.dart \
+    lib/features/saved_benchmarks/presentation/compare_view.dart | tr '\n' ' ')
+  say "zml-lab command changed:" "${command:-none}"
+  skill=$(git diff --name-only "$latest" -- .agents/skills/zml-lab
+    git ls-files --others --exclude-standard -- .agents/skills/zml-lab)
+  [ -n "$command" ] && say "zml-lab skill changed:" "$([ -n "$skill" ] && echo yes || echo no) (check it, step 3)"
   # The repo is public: a home path in a new line may expose this machine.
   homes=$(git diff "$latest" -- . ':!*.lock' |
     grep -E '^\+[^+].*(/Users/[^m]|/Users/m[^e]|~/[A-Za-z.]|\$HOME)')
